@@ -26,7 +26,7 @@ Personal configuration for an **Arch Linux + sway (Wayland)** desktop, managed w
 | Shell | zsh + Oh My Zsh |
 | Multiplexer | tmux |
 | Git/Docker TUIs | lazygit, lazydocker |
-| AI coding | Claude Code (custom statusline) |
+| AI coding | Claude Code (custom statusline, `show-image` mod) |
 
 Pick **sway** at the ly login screen.
 
@@ -56,6 +56,8 @@ The IMAP mail backend (`common/imap` → the `imap-daemon` Go module at
 `tmux` follows the theme the same way: `theme-render` renders the palette into `~/.config/tmux/theme.conf`, which only sets `@theme_*` user options (accent, green, secondary, muted + the pill text colour); `.tmux.conf` sources it and its status/border styles reference them as `#{@theme_*}`, expanded at draw time. A theme switch re-sources that one file into the running server, so every attached client recolours live. (Named ANSI colours weren't enough: `black` stays near-black on both palettes by design, so black-on-accent pills lost contrast on light.)
 
 Packages bundle their own `~/.local/bin` helpers where the config needs them: `theme` ships `theme-switch`/`theme-render`/`lock`. These deploy automatically with their package.
+
+`claude` also ships Claude Code mods under `~/.config/claude-mods/`, loaded by `CLAUDE_CODE_PLUGIN_DIRS` in `settings.json`. `show-image` gives Claude a `show` tool that draws a picture inline in the terminal under the tool call (Ghostty's kitty graphics; `magick` converts any format to a PNG cached in `~/.cache/claude-show-image/`). CI validates and tests every mod with `claude plugin validate` / `claude plugin test`.
 
 `systemd` holds the `imap.service` user unit that runs the shared mail daemon (`imap-daemon`, built from the `common/imap` package), and `vpn-portforward.service` (Proton VPN port forwarding, optional — see Post-install). It's stowed by `install.sh`, but **enabling** it is left to you (it needs real IMAP credentials first — see Post-install).
 

@@ -25,5 +25,8 @@
   },
   "tui": "fullscreen",
   "theme": "auto",
-  "skipAutoPermissionPrompt": true
+  "skipAutoPermissionPrompt": true,
+  "env": {
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.config/claude-mods/show-image"
+  }
 }
