@@ -219,9 +219,33 @@ window#waybar > box {
 #battery.critical {
     color: #ff5555;
 }
-/* The clock is the right-most module now, so it carries the extra right-edge
+/* TEXT FACE — every text module (app name, clock, workspaces, #mode) stays on
+ * the bar's JetBrainsMono at the global 600 weight. Adwaita Sans was tried on
+ * the window title and the clock (2026-11-24) and rejected: keep the bar
+ * all-mono. */
+
+/* Focused window's app name (waybar-window), straight after the workspace
+ * blocks, in the soft foreground. Plain text, so the weight is the global
+ * semibold. */
+#custom-window {
+    padding: 0 12px;
+    color: #d4d4d4;
+}
+
+/* Clock split (clock#date + clock#time in the config): same weight, the date
+ * muted and the time full foreground, so colour alone puts the time first
+ * (a lighter date weight was tried and dropped). Id+class specificity beats
+ * the shared #clock colour rule above. No padding between the halves: the
+ * gap is a literal space at the head of the time's format, so it matches the
+ * word spaces inside the date exactly. */
+#clock.date {
+    padding-right: 0;
+    color: #888888;
+}
+/* The time is the right-most module, so it carries the extra right-edge
  * breathing room (battery held it while it was last). */
-#clock {
+#clock.time {
+    padding-left: 0;
     padding-right: 14px;
 }
 

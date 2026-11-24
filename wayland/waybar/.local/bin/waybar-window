@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# waybar custom/window module — the focused window's app name, macOS style
+# ("Firefox", "Ghostty"), right after the workspaces. No window title: the
+# title was tried and dropped (2026-11-24), the program alone is enough.
+# Replaces the built-in sway/window, which only exposes the raw app_id
+# ("firefox", "vesktop", "org.mozilla.Thunderbird") and can't prettify it —
+# ECMAScript rewrite rules have no case conversion.
+#
+# The name comes from the app's .desktop file: Name= of the entry whose file
+# basename or StartupWMClass matches the app_id (or the X11 class for
+# xwayland windows), case-insensitively. No match → the raw id.
+#
+# Long-running (no interval): one `swaymsg subscribe` feeding one jq.
+#   - focus events of the focused window are rendered straight from the event
+#     payload. Title events are ignored outright — the name can't change with
+#     the title, and they're the noisy ones (a busy terminal's spinner retitles
+#     several times a second).
+#   - every other window/workspace event (new, close, move, workspace switch,
+#     scratchpad ...) triggers one get_tree to re-read what's focused. An empty
+#     workspace yields empty text, which hides the module.
+#
+# Plain text (escaped), no markup: weight and colour both come from style.css, so a
+# theme switch recolours it.
+
+# app-id (lowercased) -> display name, as JSON. System dirs first, user dirs
+# last, so jq's `add` lets a user override win. Only the [Desktop Entry]
+# group's unlocalised Name= counts.
+names=$(
+    for d in /usr/share/applications /var/lib/flatpak/exports/share/applications \
+             "$HOME/.local/share/flatpak/exports/share/applications" \
+             "$HOME/.local/share/applications"; do
+        [ -d "$d" ] || continue
+        for f in "$d"/*.desktop; do
+            [ -f "$f" ] || continue
+            awk -v id="$(basename "$f" .desktop)" '
+                /^\[/ { main = ($0 == "[Desktop Entry]") }
+                main && /^Name=/ && name == "" { name = substr($0, 6) }
+                main && /^StartupWMClass=/ { wm = substr($0, 16) }
+                END { if (name != "") { print tolower(id) "\t" name
+                                        if (wm != "") print tolower(wm) "\t" name } }
+            ' "$f"
+        done
+    done | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add
+                  # windows that have no .desktop of their own
+                  + {"ghostty.dropdown": "Ghostty", "ghostty.keybind-help": "Ghostty",
+                     "ghostty.netmenu": "Ghostty"}'
+)
+
+lib='
+# waybar parses custom text as pango markup, so escape it even though none is
+# emitted on purpose (an app named "Q&A" would otherwise blank the module).
+def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+def render:
+  if . == null then {text: ""}
+  else
+    (.app_id // .window_properties.class // "") as $id
+    | {text: ($names[$id | ascii_downcase] // $id | esc)}
+  end;
+'
+
+emit_tree() {
+    swaymsg -t get_tree | jq -c --argjson names "$names" "$lib"'
+        [recurse(.nodes[]?, .floating_nodes[]?) | select(.focused)][0]
+        | if . != null and (.type == "con" or .type == "floating_con") then . else null end
+        | render'
+}
+
+emit_tree
+swaymsg -t subscribe -m '["window","workspace"]' \
+    | jq -c --unbuffered --argjson names "$names" "$lib"'
+        if .change == "title" then empty
+        elif .container != null and .change == "focus" then
+            if .container.focused then .container | render else empty end
+        else "refresh" end' \
+    | while IFS= read -r line; do
+        if [ "$line" = '"refresh"' ]; then emit_tree; else printf '%s\n' "$line"; fi
+    done

@@ -49,10 +49,11 @@
     // 40 = the 32px bar + an 8px transparent strip for its drop shadow (see
     // window#waybar > box in style.css); the visible bar is still 32.
     "height": 40,
-    // macOS menu-bar layout: workspaces alone on the left, every status icon
-    // collected on the right, clock last (right-most). Nothing is centred any
-    // more, so the old custom/clockpad counterweight is gone.
-    "modules-left": ["sway/workspaces"],
+    // macOS menu-bar layout: workspaces on the left followed by the focused
+    // window's title (where macOS puts the app name next to the Apple menu),
+    // every status icon collected on the right, clock last (right-most).
+    // Nothing is centred, so the old custom/clockpad counterweight is gone.
+    "modules-left": ["sway/workspaces", "custom/window"],
     "modules-center": [],
     // Ordered like macOS: transient indicators, tray, then the fixed system
     // icons, then the clock. tray still sits left of the fixed icons so a
@@ -76,7 +77,7 @@
     // they're found without looking. Spacing stays uniform: a wider gap between
     // groups was tried and rejected, so the grouping is carried by adjacency
     // alone.
-    "modules-right": ["sway/mode", "custom/recording", "custom/dnd", "custom/nightlight", "tray", "custom/mail", "idle_inhibitor", "backlight", "custom/meeting", "pulseaudio", "bluetooth", "custom/vpn", "network", "custom/powerprofile", "battery", "clock"],
+    "modules-right": ["sway/mode", "custom/recording", "custom/dnd", "custom/nightlight", "tray", "custom/mail", "idle_inhibitor", "backlight", "custom/meeting", "pulseaudio", "bluetooth", "custom/vpn", "network", "custom/powerprofile", "battery", "clock#date", "clock#time"],
 
     "sway/workspaces": {
         "disable-scroll": true,
@@ -110,9 +111,38 @@
         "tooltip": false
     },
 
-    "clock": {
+    // Focused window's app name ("Firefox", "Ghostty"), right after the
+    // workspaces — where macOS puts it. No title (tried, dropped). waybar-window
+    // is a long-running sway event listener that prettifies the app_id via its
+    // .desktop Name= (sway/window can only show the raw id); empty text on an
+    // empty workspace hides the module. restart-interval brings it back if
+    // its swaymsg subscription dies (e.g. a sway reload).
+    "custom/window": {
+        "exec": "$HOME/.local/bin/waybar-window",
+        "return-type": "json",
+        "restart-interval": 2,
+        "max-length": 90,
+        "tooltip": false
+    },
+
+    // Clock split in two so the time can outrank the date: same face and
+    // weight, the date muted, the time in full foreground (see style.css).
+    // The two halves are butted together (no padding between them) and the
+    // time's format starts with a space, so they read as one string.
+    // Two modules rather than a pango span because a span colour would pin
+    // the date to one theme (see the header). The calendar tooltip lives on
+    // the date half.
+    "clock#date": {
+        "interval": 60,
+        "format": "{:%a %d %b}",
+        "tooltip-format": "<tt>{calendar}</tt>"
+    },
+    "clock#time": {
         "interval": 10,
-        "format": "{:%a %d %b %H:%M}",
+        // Leading space, not CSS padding, separates it from the date: a literal
+        // space is exactly one mono cell, the same gap as the spaces inside
+        // "Tue 24 Nov" (5px padding was tried and read tighter than those).
+        "format": " {:%H:%M}",
         "tooltip-format": "<tt>{calendar}</tt>"
     },
 
