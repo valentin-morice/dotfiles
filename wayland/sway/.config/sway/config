@@ -44,7 +44,7 @@ input "type:keyboard" {
 }
 
 # Output left at scale 1.0 (the bar and UI are sized right there). The only
-# thing that was too small was alacritty, whose tiny 6.5pt was leaning on X11's
+# thing that was too small was the terminal (then alacritty), whose tiny 6.5pt was leaning on X11's
 # high panel DPI — fixed by bumping its own font size instead of scaling the
 # whole desktop. Add `output <name> { ... }` here only if a display needs a
 # mode/scale/position.
@@ -221,7 +221,7 @@ bindgesture swipe:3:right workspace prev
 bindgesture swipe:3:left workspace next
 
 # start a terminal
-bindsym $mod+Return exec alacritty
+bindsym $mod+Return exec ghostty
 
 # Browser (firefox) and file manager (thunar). Firefox runs behind wl-relabel,
 # which rewrites the app_id of popups before those windows map so the for_window
@@ -272,14 +272,15 @@ bindsym $mod+Escape exec ~/.local/bin/rofi-power
 bindsym $mod+Shift+slash exec ~/.local/bin/keybind-help
 
 # Float + centre nmtui when the wifi menu's "Launch Connection Manager" opens it
-# (networkmanager-dmenu's [editor] terminal is `alacritty --class
-# netmenu-float`), so it reads like a pop-up rather than tiling into the layout.
-# Alacritty is Wayland-native, so the app_id set by --class matches directly.
-for_window [app_id="netmenu-float"] floating enable, resize set width 900 px height 600 px, move position center
+# (networkmanager-dmenu's [editor] terminal is `ghostty --class=ghostty.netmenu`),
+# so it reads like a pop-up rather than tiling into the layout. Ghostty's
+# --class is its GTK application id, which is the Wayland app_id — hence the
+# dotted name: GTK rejects an id without a dot.
+for_window [app_id="ghostty.netmenu"] floating enable, resize set width 900 px height 600 px, move position center
 
 # Keybinding cheat sheet ($mod+?) — float + centre it like the pop-up menus,
 # sized to fit the two-column sheet without scrolling.
-for_window [app_id="keybind-help"] floating enable, resize set width 1000 px height 820 px, move position center
+for_window [app_id="ghostty.keybind-help"] floating enable, resize set width 1000 px height 820 px, move position center
 
 # Keep the screen awake for fullscreen video (movies). Browsers only request
 # the Wayland idle-inhibit protocol unreliably, so pin it to fullscreen state
@@ -529,8 +530,9 @@ bindsym $mod+minus scratchpad show
 # Drop-down terminal: pre-spawned into the scratchpad, toggled with $mod+grave.
 # The bind goes through a helper that respawns the terminal if it was ever
 # closed (Ctrl-D / crash), so $mod+grave never turns into a dead key.
-exec alacritty --class dropdown-term
-for_window [app_id="dropdown-term"] floating enable, resize set width 1600 px height 700 px, move scratchpad
+# (ghostty.dropdown: Ghostty's --class must be a dotted GTK application id.)
+exec ghostty --class=ghostty.dropdown
+for_window [app_id="ghostty.dropdown"] floating enable, resize set width 1600 px height 700 px, move scratchpad
 bindsym $mod+grave exec ~/.local/bin/dropdown-term
 
 ### Workspaces ---------------------------------------------------------------

@@ -2,7 +2,7 @@
 # Render every theme-render template for both palettes and compare the result
 # against committed golden files. This is the theme engine's only output check:
 # it catches a template or palette edit that changes (or breaks) a rendered
-# config — dunstrc, the waybar bar, alacritty colors, and the rest.
+# config — dunstrc, the waybar bar, ghostty colors, and the rest.
 #
 #   render-golden.sh            verify against goldens (CI mode; non-zero on drift)
 #   render-golden.sh --update   regenerate goldens after an intended change

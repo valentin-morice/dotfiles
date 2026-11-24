@@ -14,7 +14,7 @@ Personal configuration for an **Arch Linux + sway (Wayland)** desktop, managed w
 | Window manager | sway (mod = <kbd>Super</kbd>) |
 | Status bar | waybar |
 | Launcher | rofi (`Super+d`) |
-| Terminal | alacritty (`Super+Return`) |
+| Terminal | ghostty (`Super+Return`) |
 | Notifications | dunst |
 | Compositor | sway (built-in) |
 | Mail alert | waybar `custom/mail` (Go IMAP helper) |
@@ -40,7 +40,7 @@ For example `wayland/sway/.config/sway/config` → `~/.config/sway/config`
 (stowed with `stow -d wayland sway`).
 
 ```
-common/   alacritty  applications  bash  bin  claude  fontconfig  git  imap
+common/   applications  bash  bin  claude  fontconfig  ghostty  git  imap
           lazydocker  lazygit  nvim  systemd  theme  tmux  xdg  zsh
 wayland/  gammastep  kanshi  portal  sway  waybar
 ```
@@ -51,7 +51,7 @@ The IMAP mail backend (`common/imap` → the `imap-daemon` Go module at
 
 `dunst`, `fastfetch`, `bluetuith`, and `qt6ct` have no package of their own — their configs are *generated* by `theme-render` from the active palette, not stowed. (`bluetuith` renders in truecolor so it can't follow the terminal palette, and it rewrites its config in HJSON on exit; the template carries its keybindings too, and it picks up colours on next launch.) The `sway` colours (`colors.conf`), and the whole `waybar` `config` + `style.css`, are likewise theme-rendered (gitignored). Each package ships the `~/.local/bin` helpers its config calls: `sway` → `idle.sh` (swayidle) + `screenshot` / `screenrecord` / `dropdown-term` / `keybind-help`; `waybar` → `launch.sh` + `waybar-mail` / `-dnd` / `-nightlight` / `-recording` / `-vpn`. (`verify-wayland`, a session self-test, lives in the `bin` package.)
 
-`nvim` follows the theme through its own colorscheme, `graphite` (`colors/graphite.lua` in the nvim package): `theme-render` renders the palette into `lua/theme/palette.lua` (gitignored, like alacritty's `colors.toml`), and the colorscheme — plus a matching lualine theme — maps it onto the editor. One adaptive scheme serves both palettes; `Normal` is exactly alacritty's fg/bg so the editor is seamless in the terminal. Running instances recolour live: theme-render pushes `require("theme").reload()` over each instance's RPC socket (`$XDG_RUNTIME_DIR/nvim.*.0`), the same idea as zathura's D-Bus `SourceConfig` push. Before the first render the colorscheme falls back to an embedded copy of the dark palette, so a fresh clone starts clean.
+`nvim` follows the theme through its own colorscheme, `graphite` (`colors/graphite.lua` in the nvim package): `theme-render` renders the palette into `lua/theme/palette.lua` (gitignored, like ghostty's `colors`), and the colorscheme — plus a matching lualine theme — maps it onto the editor. One adaptive scheme serves both palettes; `Normal` is exactly the terminal's fg/bg so the editor is seamless in the terminal. Running instances recolour live: theme-render pushes `require("theme").reload()` over each instance's RPC socket (`$XDG_RUNTIME_DIR/nvim.*.0`), the same idea as zathura's D-Bus `SourceConfig` push. Before the first render the colorscheme falls back to an embedded copy of the dark palette, so a fresh clone starts clean.
 
 `tmux` follows the theme the same way: `theme-render` renders the palette into `~/.config/tmux/theme.conf`, which only sets `@theme_*` user options (accent, green, secondary, muted + the pill text colour); `.tmux.conf` sources it and its status/border styles reference them as `#{@theme_*}`, expanded at draw time. A theme switch re-sources that one file into the running server, so every attached client recolours live. (Named ANSI colours weren't enough: `black` stays near-black on both palettes by design, so black-on-accent pills lost contrast on light.)
 
@@ -85,7 +85,7 @@ Without the script, stow each group (the `-d` flag is the Stow directory; the
 target is `$HOME`):
 
 ```sh
-stow -d common  -t ~ alacritty applications bash bin claude fontconfig git imap lazydocker lazygit nvim systemd theme tmux xdg zsh
+stow -d common  -t ~ applications bash bin claude fontconfig ghostty git imap lazydocker lazygit nvim systemd theme tmux xdg zsh
 stow -d wayland -t ~ gammastep kanshi portal sway waybar
 ```
 
@@ -96,7 +96,7 @@ Stow one package with `stow -d <group> <name>`, remove one with `stow -d <group>
 Wayland core: `sway swaybg swayidle swaylock-effects waybar gammastep grim slurp jq wl-clipboard cliphist wtype rofi xorg-xwayland xdg-desktop-portal-wlr` (`swaylock-effects` is AUR; `rofi` is the launcher/dmenu backend; `cliphist` is the clipboard history, `wtype` lets the emoji picker type its pick)
 Session plumbing the sway config execs: `awww` (wallpaper daemon, AUR) `wf-recorder` (screen recording) `kanshi` (output profiles) `dex` (XDG autostart) `polkit-gnome` (auth agent) `sway-audio-idle-inhibit-git` (AUR) `batsignal` (battery notifier, AUR) `xdg-user-dirs`
 Apps + font: `chromium thunar thunar-volman gvfs zathura zathura-pdf-mupdf nsxiv vscodium-bin` (`vscodium-bin` is AUR) · `ttf-jetbrains-mono-nerd` — the font every config names
-WM-neutral: `alacritty dunst fastfetch zsh tmux stow`
+WM-neutral: `ghostty dunst fastfetch zsh tmux stow`
 Hardware keys: `playerctl` (media) · `brightnessctl` (brightness, also used by the idle-dim) · a PulseAudio-compatible server for `pactl` volume control (e.g. `pipewire-pulse`)
 Shell CLI: `zoxide fzf fd eza bat git-delta` (plus `nvm`, `bun`)
 TUIs/other: `lazygit lazydocker` (`lazydocker` is AUR)

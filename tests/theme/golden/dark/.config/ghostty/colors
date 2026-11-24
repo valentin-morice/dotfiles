@@ -1,0 +1,22 @@
+# Rendered by theme-render from the active palette — do not edit; edit
+# ~/.config/theme/templates/ghostty.colors.tmpl. Included by ghostty's config
+# (config-file = ?colors); theme-render sends SIGUSR2 to reload it live.
+background = #141414
+foreground = #d4d4d4
+
+palette = 0=#1a1a1a
+palette = 1=#ff5555
+palette = 2=#6cc08b
+palette = 3=#e0a552
+palette = 4=#5294e2
+palette = 5=#b48ead
+palette = 6=#5fb3c4
+palette = 7=#d4d4d4
+palette = 8=#888888
+palette = 9=#ff7b7b
+palette = 10=#87d0a3
+palette = 11=#ecc07d
+palette = 12=#6ba3e8
+palette = 13=#c8a0c8
+palette = 14=#7fc8d6
+palette = 15=#ffffff

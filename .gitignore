@@ -8,7 +8,7 @@ common/imap/.config/imap/imap
 wayland/sway/.config/sway/colors.conf
 wayland/waybar/.config/waybar/config
 wayland/waybar/.config/waybar/style.css
-common/alacritty/.config/alacritty/colors.toml
+common/ghostty/.config/ghostty/colors
 common/git/.config/git/delta-theme.gitconfig
 common/nvim/.config/nvim/lua/theme/palette.lua
 

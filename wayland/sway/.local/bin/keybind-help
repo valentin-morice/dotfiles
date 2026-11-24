@@ -7,7 +7,7 @@
 # binds change — the sections below mirror that file's own section comments.
 #
 # Bound to $mod+? ($mod+Shift+slash). Toggle model mirrors dropdown-term: a bare invocation opens
-# the sheet in a floating alacritty (app_id keybind-help, floated + centred by a
+# the sheet in a floating ghostty (app_id ghostty.keybind-help, floated + centred by a
 # for_window rule) or closes it if already open; the `--show` re-entry is what
 # runs *inside* that terminal and pages the sheet through less (q to close).
 set -eu
@@ -106,11 +106,11 @@ fi
 # --- outer mode: toggle the popup terminal -----------------------------------
 exists() {
     swaymsg -t get_tree \
-        | jq -e '[.. | select(.app_id? == "keybind-help")] | length > 0' >/dev/null 2>&1
+        | jq -e '[.. | select(.app_id? == "ghostty.keybind-help")] | length > 0' >/dev/null 2>&1
 }
 
 if exists; then
-    exec swaymsg '[app_id="keybind-help"] kill'
+    exec swaymsg '[app_id="ghostty.keybind-help"] kill'
 fi
 
-exec alacritty --class keybind-help -e "$0" --show
+exec ghostty --class=ghostty.keybind-help -e "$0" --show

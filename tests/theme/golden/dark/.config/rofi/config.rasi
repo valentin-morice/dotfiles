@@ -10,8 +10,8 @@
    re-reads this file on every launch — theme-render needs NO reload hook for
    rofi, unlike the daemons it also renders.
 
-   Font size tracks alacritty's (also 11.5) — by-eye values, not a computed
-   match; see the note in alacritty.toml.
+   Font size tracks the terminal's (ghostty, also 11.5) — by-eye values, not a computed
+   match; see the note in ghostty's config.
 
    drun is $mod+d; the ~/.local/bin/rofi-* menus drive rofi in -dmenu mode and
    each passes its own "<name> ❯" via -p. */
@@ -25,7 +25,7 @@ configuration {
        track light/dark. */
     show-icons:          false;
     icon-theme:          "Papirus-Dark";
-    terminal:            "alacritty";
+    terminal:            "ghostty";
     /* drun search fields mirror fuzzel's fields=name,generic,keywords */
     drun-match-fields:   "name,generic,keywords";
     drun-display-format: "{name}";

@@ -123,10 +123,12 @@ jobs:
       # needs, so install it here in a plain `run:` step BEFORE checkout. The
       # rest are install.sh's actual runtime deps once packages are skipped:
       # stow (symlinks), go (imap-daemon), gettext (envsubst, for theme-render),
-      # jq (theme-render's VSCodium/bluetuith steps). -Syu (not -Sy) avoids the
+      # jq (theme-render's VSCodium/bluetuith steps). ghostty is the one real
+      # package installed: the terminal's config is checked with its own
+      # validator (headless, no display needed). -Syu (not -Sy) avoids the
       # partial-upgrade lib mismatch that bites long-lived base images.
       - name: Install toolchain (node for checkout + install.sh deps)
-        run: pacman -Syu --noconfirm --needed nodejs git stow go gettext jq
+        run: pacman -Syu --noconfirm --needed nodejs git stow go gettext jq ghostty
       - uses: actions/checkout@v5
       - name: Bootstrap into a pristine $HOME and assert the result
         shell: bash
@@ -185,6 +187,19 @@ jobs:
           if [ -s "$wb" ] && ! grep -q '\${THEME_' "$wb"; then
             pass "waybar config rendered (all THEME_ vars substituted)"
           else bad "waybar config missing/empty or has unsubstituted \${THEME_...}"; fi
+
+          # 5. the terminal is ghostty: its config is stowed, the theme-rendered
+          #    colors include exists with every THEME_ var substituted (the
+          #    include is optional, `config-file = ?colors`, so the validator
+          #    alone wouldn't miss it), and ghostty's own validator accepts the
+          #    whole thing, include included.
+          gc="$HOME/.config/ghostty/colors"
+          if [ -s "$HOME/.config/ghostty/config" ] && [ -s "$gc" ] && ! grep -q '\${THEME_' "$gc"; then
+            pass "ghostty config stowed and colors rendered"
+          else bad "ghostty config not stowed, or colors missing/unsubstituted"; fi
+          if out="$(ghostty +validate-config 2>&1)"; then
+            pass "ghostty +validate-config accepts the config"
+          else bad "ghostty +validate-config rejected the config: $out"; fi
 
           echo
           if [ "$fails" -ne 0 ]; then echo "bootstrap assertions FAILED"; exit 1; fi

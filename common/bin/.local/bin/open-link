@@ -1,6 +1,7 @@
 #!/bin/sh
 # xdg-open, but relaunched through sway's `exec` so the opened app may take
-# focus. Alacritty's link hint (click / Ctrl+Shift+O) points here.
+# focus. Alacritty's link hint (click / Ctrl+Shift+O) pointed here; Ghostty,
+# the default terminal since 2026-11-24, opens links itself (Ctrl+click).
 #
 # A running app that's handed a link (Firefox on another workspace) can only
 # switch you to itself with an xdg-activation token sway will honour: one sway

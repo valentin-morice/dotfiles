@@ -1,14 +1,14 @@
 #!/bin/sh
 # Toggle the drop-down scratchpad terminal, respawning it first if it was ever
 # closed (Ctrl-D / crash) so $mod+grave never becomes a dead key. The sway
-# config's `for_window [app_id="dropdown-term"] … move scratchpad` rule floats
+# config's `for_window [app_id="ghostty.dropdown"] … move scratchpad` rule floats
 # and stashes any fresh instance, so a new spawn lands in the scratchpad and the
 # `scratchpad show` below reveals it.
 set -eu
 
 exists() {
     swaymsg -t get_tree \
-        | jq -e '[.. | select(.app_id? == "dropdown-term")] | length > 0' >/dev/null 2>&1
+        | jq -e '[.. | select(.app_id? == "ghostty.dropdown")] | length > 0' >/dev/null 2>&1
 }
 
 # True once the window exists AND the `for_window … move scratchpad` rule has
@@ -17,12 +17,12 @@ exists() {
 # show` raced ahead of the stash and the first $mod+grave after a respawn no-op'd.
 stashed() {
     swaymsg -t get_tree | jq -e \
-        '[.. | select(.app_id? == "dropdown-term" and (.scratchpad_state // "none") != "none")] | length > 0' \
+        '[.. | select(.app_id? == "ghostty.dropdown" and (.scratchpad_state // "none") != "none")] | length > 0' \
         >/dev/null 2>&1
 }
 
 if ! exists; then
-    alacritty --class dropdown-term >/dev/null 2>&1 &
+    ghostty --class=ghostty.dropdown >/dev/null 2>&1 &
     # Poll until it's mapped and stashed (up to ~2s) instead of a fixed sleep.
     i=0
     while ! stashed; do
@@ -30,4 +30,4 @@ if ! exists; then
     done
 fi
 
-exec swaymsg '[app_id="dropdown-term"] scratchpad show, move position center'
+exec swaymsg '[app_id="ghostty.dropdown"] scratchpad show, move position center'

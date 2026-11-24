@@ -1,0 +1,33 @@
+# Ghostty — the default terminal (replaced alacritty 2026-11-24). Settings are
+# a port of the old alacritty.toml; anything not set here is Ghostty's default
+# unless noted.
+
+# Colours are theme-rendered (theme-render: ghostty.colors.tmpl -> ./colors,
+# gitignored) and re-read on SIGUSR2, which theme-render sends after a switch.
+# `?` = optional, so a fresh clone before the first render still starts.
+config-file = ?colors
+
+# 11.5 on the ~165 DPI panel at scale 1.0 — tuned by eye in alacritty (same
+# points; re-check by eye, Ghostty's rasteriser differs). Deliberately NOT the
+# px = pt * 4/3 match with waybar's 14px; rofi tracks this same 11.5.
+font-family = JetBrainsMono Nerd Font
+font-size = 11.5
+
+window-padding-x = 10
+window-padding-y = 8
+
+# Shift+Enter sends ESC CR (newline-without-submit in Claude Code and similar),
+# as the alacritty binding did.
+keybind = shift+enter=text:\x1b\r
+
+# Alacritty behaviour Ghostty doesn't share by default:
+#  - no "process still running" prompt when a window closes (sway kill / Ctrl-D)
+confirm-close-surface = false
+#  - no size overlay flashing up on every tiling resize
+resize-overlay = never
+#  - no GTK header bar: sway draws the borders
+gtk-titlebar = false
+
+# Links: Ctrl+click opens them (Ghostty's own handler; it has no keyboard hint
+# mode like alacritty's Ctrl+Shift+O, and can't be pointed at open-link).
+link-url = true

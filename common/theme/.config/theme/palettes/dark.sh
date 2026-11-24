@@ -39,7 +39,7 @@ export THEME_secondary_fixed=#c0851f
 # on near-black, dark enough on near-white), like the other *_fixed prefixes.
 export THEME_urgent_fixed=#d63b30
 
-# Terminal ANSI 16-color palette (consumed by alacritty.colors.toml.tmpl).
+# Terminal ANSI 16-color palette (consumed by ghostty.colors.tmpl).
 # black stays dark and white stays light in BOTH themes so palette-driven TUIs
 # (nmtui/newt, bluetooth TUIs) that paint with ANSI 0/7 stay legible; the six
 # hues track the theme accents. blue == accent by design.

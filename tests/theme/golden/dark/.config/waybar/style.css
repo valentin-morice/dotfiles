@@ -16,7 +16,7 @@
      * two faces (A: adv 600, RSB 42), so the text is unaffected. */
     font-family: "JetBrainsMono Nerd Font Mono";
     /* 14px — the long-standing by-eye value, restored. Deliberately NOT the
-     * px = pt * 4/3 match with alacritty/rofi's 11.5pt (that would be 15.3px);
+     * px = pt * 4/3 match with ghostty/rofi's 11.5pt (that would be 15.3px);
      * the computed match was tried and disliked. The icon modules set their
      * own font and size (ICON FONT below), so this only sizes the text. */
     font-size: 14px;

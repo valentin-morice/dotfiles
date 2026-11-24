@@ -1,5 +1,5 @@
 # Dotfiles override — hides this entry from all launchers (rofi drun, etc.).
-# Reason: X terminal (use alacritty). Shadows /usr/share/applications/xterm.desktop.
+# Reason: X terminal (use ghostty). Shadows /usr/share/applications/xterm.desktop.
 [Desktop Entry]
 Type=Application
 Name=XTerm

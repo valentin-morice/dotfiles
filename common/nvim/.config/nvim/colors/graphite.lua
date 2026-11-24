@@ -5,7 +5,7 @@
 -- re-sourced live by theme-render via require("theme").reload().
 --
 -- Design notes:
---   * Normal is fg_soft on bg_alt — exactly alacritty's primary colours — so
+--   * Normal is fg_soft on bg_alt — exactly the terminal's (ghostty's) colours — so
 --     the editor sits seamlessly in the terminal. Pure fg is emphasis only.
 --   * Floats/popups use bg (the deeper WM ground), chrome (statusline/tabline)
 --     too: the editor text plane is bg_alt, everything around it steps back.
@@ -340,7 +340,7 @@ for name, def in pairs(groups) do
   vim.api.nvim_set_hl(0, name, def)
 end
 
--- :terminal — same ANSI 16 the palette gives alacritty.
+-- :terminal — same ANSI 16 the palette gives ghostty.
 local term = {
   a.black, a.red, a.green, a.yellow, a.blue, a.magenta, a.cyan, a.white,
   a.bright_black, a.bright_red, a.bright_green, a.bright_yellow,

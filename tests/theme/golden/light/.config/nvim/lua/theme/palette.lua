@@ -10,7 +10,7 @@
 return {
   background = (0 == 1) and "dark" or "light",
 
-  -- Grounds. bg_alt is the terminal background (alacritty renders it), so the
+  -- Grounds. bg_alt is the terminal background (ghostty renders it), so the
   -- editor uses it as Normal bg to sit seamlessly in the terminal.
   bg = "#f4f6f8",
   bg_alt = "#e9eef2",

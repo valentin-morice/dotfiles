@@ -87,7 +87,7 @@ render sway.colors.conf.tmpl          "$HOME/.config/sway/colors.conf"
 render swaynag.config.tmpl            "$HOME/.config/swaynag/config"
 render waybar.config.jsonc.tmpl       "$HOME/.config/waybar/config"
 render waybar.style.css.tmpl          "$HOME/.config/waybar/style.css"
-render alacritty.colors.toml.tmpl     "$HOME/.config/alacritty/colors.toml"
+render ghostty.colors.tmpl            "$HOME/.config/ghostty/colors"
 render rofi.rasi.tmpl                 "$HOME/.config/rofi/config.rasi"
 render zathurarc.tmpl                 "$HOME/.config/zathura/zathurarc"
 render dunstrc.tmpl                   "$HOME/.config/dunst/dunstrc"
@@ -175,8 +175,10 @@ fi
 # rendered above; today that's qBittorrent, via its .desktop override.
 
 if [ "$reload" -eq 1 ]; then
-    # Reload daemons that don't auto-reload. alacritty live-reloads its import;
-    # fastfetch and VSCode read/watch on their own. dunst reloads in place
+    # Ghostty doesn't watch its config files; SIGUSR2 makes every running
+    # instance re-read them (and so the freshly rendered colors include).
+    pkill -USR2 -x ghostty 2>/dev/null || true
+    # Reload daemons that don't auto-reload. fastfetch and VSCode read/watch on their own. dunst reloads in place
     # (dunst 1.13+) so visible notifications and the 20-entry history survive a
     # theme switch (a restart wiped them). Fall back to a restart if dunst isn't
     # up / lacks dunstctl.

@@ -60,7 +60,7 @@ REPO_PKGS=(
     # rare job the menu doesn't cover.
     networkmanager bluetui
     # Desktop
-    alacritty dunst fastfetch
+    ghostty dunst fastfetch
     # shell / CLI
     zsh tmux stow zoxide fzf fd eza bat git-delta
     # TUIs
