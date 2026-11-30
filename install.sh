@@ -234,6 +234,15 @@ if [ -d "$imap_src" ]; then
     ok "imap-daemon built to ~/.local/bin/"
 fi
 
+btagent_src="$HOME/.config/quickshell/btagent"
+if [ -d "$btagent_src" ]; then
+    info "Building qs-bt-agent (Bluetooth pairing prompts)"
+    # BlueZ pairing agent that Quickshell's PairingDialog.qml runs, so devices
+    # that show or ask for a code can pair from the menu / Settings window.
+    ( cd "$btagent_src" && go build -o "$HOME/.local/bin/qs-bt-agent" )
+    ok "qs-bt-agent built to ~/.local/bin/"
+fi
+
 # The imap.service user unit is stowed (systemd package) above. Reload so
 # systemd picks it up, but don't auto-enable: with placeholder credentials it
 # would just restart-loop. Enable it yourself once imap.env holds real values.

@@ -20,10 +20,9 @@ import Quickshell.Bluetooth
 // paired devices stay listed (greyed): clicking one turns Bluetooth on and
 // connects it.
 //
-// Limitation: Quickshell registers no BlueZ pairing agent, so only "just works"
-// pairing (headphones, speakers, mice) succeeds here. Devices that show or ask
-// for a PIN (most keyboards) go through bluetuith (linked from the Settings
-// pane) / rofi-bluetooth.
+// Devices that show or ask for a code (keyboards, phones) pair too: the
+// prompts come from PairingDialog.qml, which runs the qs-bt-agent pairing
+// agent (btagent/). Without that binary built, only "just works" devices pair.
 Popup {
     id: root
     title: "Bluetooth"

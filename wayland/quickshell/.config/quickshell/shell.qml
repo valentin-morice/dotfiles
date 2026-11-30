@@ -28,7 +28,9 @@ ShellRoot {
     BluetoothMenu { id: bluetooth; settings: settings }
     WifiMenu { id: wifi; passwordDialog: wifiPassword; settings: settings }
     PasswordDialog { id: wifiPassword }
-    SettingsWindow { id: settings; passwordDialog: wifiPassword }
+    SettingsWindow { id: settings; passwordDialog: wifiPassword; hiddenDialog: hiddenNetwork }
+    HiddenNetworkDialog { id: hiddenNetwork }
+    PairingDialog {}    // runs qs-bt-agent, the BlueZ pairing agent
     Osd { id: osd }
     NotificationToasts {}
     NotificationCenter { id: center }

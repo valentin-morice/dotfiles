@@ -35,19 +35,27 @@ jobs:
           shellcheck -S warning "${files[@]}"
 
   go:
-    name: go (imap-daemon)
+    name: go (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: imap-daemon
+            dir: common/imap/.config/imap
+          - name: qs-bt-agent
+            dir: wayland/quickshell/.config/quickshell/btagent
     defaults:
       run:
-        working-directory: common/imap/.config/imap
+        working-directory: ${{ matrix.dir }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v5
         with:
-          go-version-file: common/imap/.config/imap/go.mod
-          # The module is nested, not at the repo root, so point the build cache
-          # at its go.sum (otherwise setup-go warns it can't find one).
-          cache-dependency-path: common/imap/.config/imap/go.sum
+          go-version-file: ${{ matrix.dir }}/go.mod
+          # The modules are nested, not at the repo root, so point the build
+          # cache at their go.sum (otherwise setup-go warns it can't find one).
+          cache-dependency-path: ${{ matrix.dir }}/go.sum
       - name: gofmt
         run: |
           unformatted="$(gofmt -l .)"

@@ -12,12 +12,11 @@ import Quickshell.Bluetooth
 //   [MX Keys           Not Connected      [Connect] ⓘ]     address, battery,
 //   Nearby Devices                         Scanning…     trusted, Forget
 //   [JBL Flip 6                                       ]  click = pair
-//   Devices that ask for a PIN: pair them in bluetuith…
+//   More options in bluetuith…
 //
 // While the pane is on screen the adapter scans and is discoverable, like
 // macOS; leaving the pane stops both (discoverable only if we turned it on).
-// Same limitation as the menu: no BlueZ pairing agent, so PIN/passkey devices
-// pair through bluetuith.
+// Code / PIN prompts while pairing come from PairingDialog.qml.
 ColumnLayout {
     id: root
 
@@ -287,7 +286,7 @@ ColumnLayout {
     }
 
     LinkButton {
-        text: "Devices that ask for a PIN: pair them in bluetuith…"
+        text: "More options in bluetuith…"
         Layout.leftMargin: 10
         Layout.topMargin: 18
         onClicked: Quickshell.execDetached(["ghostty", "--class=ghostty.netmenu", "-e", "bluetuith"])

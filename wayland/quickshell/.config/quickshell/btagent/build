@@ -1,0 +1,9 @@
+#!/bin/bash
+# Build qs-bt-agent (the BlueZ pairing agent PairingDialog.qml runs) into
+# ~/.local/bin. Quickshell starts it on load and restarts it if it exits;
+# without it, only "just works" devices pair from the menu / Settings window.
+# Requires: go.
+set -euo pipefail
+cd "$(dirname "$0")"
+go build -o "$HOME/.local/bin/qs-bt-agent" .
+echo "qs-bt-agent built to ~/.local/bin/ (picked up on the next Quickshell (re)load)"

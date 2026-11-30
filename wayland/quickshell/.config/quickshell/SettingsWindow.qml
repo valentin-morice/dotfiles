@@ -16,6 +16,7 @@ FloatingWindow {
     id: root
 
     property PasswordDialog passwordDialog
+    property HiddenNetworkDialog hiddenDialog
     property string pane: "wifi"
 
     readonly property var panes: [
@@ -149,6 +150,7 @@ FloatingWindow {
                     visible: root.pane === "wifi"
                     active: root.visible && visible
                     passwordDialog: root.passwordDialog
+                    hiddenDialog: root.hiddenDialog
                     x: 24
                     y: 24
                     width: scroller.width - 48
