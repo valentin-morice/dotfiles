@@ -1,0 +1,14 @@
+#!/bin/sh
+# End the Wayland session cleanly: stop the session's user services FIRST
+# (Quickshell, waybar, batsignal, thunar … via sway-session.target, whose
+# BindsTo takes graphical-session.target down with it), then exit whichever
+# compositor is running.
+#
+# Without this, logging out left those services running with no display:
+# Quickshell crash-looped into its restart limit and the waybar fallback
+# fired, flipping the bar back to waybar for the next login.
+systemctl --user stop sway-session.target graphical-session.target 2>/dev/null
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    exec hyprctl dispatch 'hl.dsp.exit()'
+fi
+exec swaymsg exit

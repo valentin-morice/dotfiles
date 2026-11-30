@@ -609,7 +609,7 @@ bindsym $mod+Shift+c reload
 bindsym $mod+Shift+r reload
 # exit sway (ends the Wayland session) — rofi-confirm floats over content;
 # the old swaynag bar reserved an exclusive zone and resized the tiling
-bindsym $mod+Shift+e exec ~/.local/bin/rofi-confirm 'Exit sway' 'swaymsg exit' logout 'End the Wayland session?'
+bindsym $mod+Shift+e exec ~/.local/bin/rofi-confirm 'Exit sway' ~/.local/bin/session-exit logout 'End the Wayland session?'
 
 ### Resize -------------------------------------------------------------------
 mode "resize" {

@@ -13,5 +13,10 @@ Type=oneshot
 # limit hit), not "activating (auto-restart)". The short sleep lets systemd
 # settle the unit into that state first.
 ExecCondition=/bin/sh -c 'sleep 3; systemctl --user is-failed --quiet quickshell.service'
+# …and only while a compositor is actually up. After a logout or compositor
+# crash Quickshell fails because the display is gone, not because it's broken;
+# falling back then flipped the bar switch to waybar for the next login.
+# ($$ = a literal $ for the shell; systemd would expand a bare one itself.)
+ExecCondition=/bin/sh -c '[ -n "$$WAYLAND_DISPLAY" ] && [ -S "$$XDG_RUNTIME_DIR/$$WAYLAND_DISPLAY" ]'
 ExecStart=/bin/sh -c 'echo 0 > %h/.local/state/quickshell-bar'
 ExecStart=/usr/bin/systemctl --user start waybar.service
