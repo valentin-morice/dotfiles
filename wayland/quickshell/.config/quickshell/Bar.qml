@@ -1,10 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Bluetooth
-import Quickshell.Io
-import Quickshell.Networking
-import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import Quickshell.Wayland
@@ -12,12 +8,15 @@ import Quickshell.Wayland
 // The menubar, macOS style, one per screen. Replaces waybar once switched on
 // (BarState; `qs ipc call bar enable|disable`).
 //
-//   [1][2]  Ghostty                 ● ☾  tray  ✉ ☕ ☀ 🔊 ✱ 🔑 📶 ◐ 🔋   Mon 30 Nov  13:44
+//   [1][2]  Ghostty                       tray  ● ✉ ☕ 🔋  ⚙  Mon 30 Nov  13:44
 //
-// Left: this output's workspaces (pills) and the focused app's name in bold.
-// Right: status items in waybar's order, then the date/time (click: the
-// notification centre). Native modules read Quickshell services directly; the
-// custom ones run the old waybar scripts unchanged (ScriptButton).
+// Left: this output's workspaces (waybar-style blocks) and the focused app's
+// name. Right: the tray, then only what signals something (recording, meeting,
+// DND, mail, keep-awake, battery), the Control Centre (⚙: Wi-Fi, Bluetooth,
+// VPN, night light, power profile, volume, brightness, media live there), and
+// the date/time (click: the notification centre). Native modules read
+// Quickshell services directly; the custom ones run the old waybar scripts
+// unchanged (ScriptButton).
 PanelWindow {
     id: bar
 
@@ -208,12 +207,6 @@ PanelWindow {
             }
 
             ScriptButton {
-                exec: "$HOME/.local/bin/waybar-nightlight"
-                signalNo: 10
-                onClick: "$HOME/.local/bin/nightlight-toggle"
-            }
-
-            ScriptButton {
                 exec: "$HOME/.local/bin/waybar-mail"
                 interval: 5000
             }
@@ -228,96 +221,6 @@ PanelWindow {
                     window: bar
                     enabled: BarState.inhibitIdle && bar.visible
                 }
-            }
-
-            // Backlight: sysfs has no change notifications, so poll while the
-            // bar is up (cheap: two tiny file reads).
-            BarButton {
-                id: backlight
-                property real level: 0
-                visible: backlightDir.text !== ""
-                icon: level >= 0.66 ? "brightness_high" : level >= 0.33 ? "brightness_medium" : "brightness_low"
-                tooltip: `Brightness: ${Math.round(level * 100)}%`
-                onScrolled: up => bar.sh(`$HOME/.local/bin/brightness-notify ${up ? "up" : "down"}`)
-
-                Process {
-                    id: findBacklight
-                    running: true
-                    command: ["sh", "-c", "ls /sys/class/backlight | head -n1"]
-                    stdout: StdioCollector { id: backlightDir }
-                }
-                FileView { id: bright; path: backlightDir.text ? `/sys/class/backlight/${backlightDir.text.trim()}/brightness` : ""; printErrors: false; blockLoading: true }
-                FileView { id: brightMax; path: backlightDir.text ? `/sys/class/backlight/${backlightDir.text.trim()}/max_brightness` : ""; printErrors: false; blockLoading: true }
-                Timer {
-                    running: bar.visible && backlightDir.text !== ""
-                    interval: 1500
-                    repeat: true
-                    triggeredOnStart: true
-                    onTriggered: {
-                        bright.reload();
-                        const max = parseInt(brightMax.text());
-                        if (max > 0) backlight.level = parseInt(bright.text()) / max;
-                    }
-                }
-            }
-
-            // Volume (PipeWire default sink).
-            BarButton {
-                readonly property PwNode sink: Pipewire.defaultAudioSink
-                readonly property real vol: sink?.audio?.volume ?? 0
-                readonly property bool muted: sink?.audio?.muted ?? false
-                PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
-                icon: muted || vol === 0 ? "volume_off" : vol >= 0.66 ? "volume_up" : vol >= 0.33 ? "volume_down" : "volume_mute"
-                tooltip: muted ? "Volume: muted" : `Volume: ${Math.round(vol * 100)}%`
-                onClicked: bar.sh("$HOME/.local/bin/toggle-audio-mute")
-                onScrolled: up => bar.sh(`$HOME/.local/bin/volume-notify ${up ? "up" : "down"}`)
-            }
-
-            // Bluetooth → the Quickshell menu.
-            BarButton {
-                readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
-                readonly property BluetoothDevice connected:
-                    (adapter?.devices.values ?? []).find(d => d.connected) ?? null
-                visible: adapter !== null
-                icon: !adapter?.enabled ? "bluetooth_disabled" : connected ? "bluetooth_connected" : "bluetooth"
-                tooltip: !adapter?.enabled ? "Bluetooth: Off" : connected ? `Bluetooth: ${connected.name}` : "Bluetooth: On"
-                active: bar.openMenu === "bluetooth"
-                onClicked: bar.menuRequested("bluetooth")
-            }
-
-            ScriptButton {
-                exec: "$HOME/.local/bin/waybar-vpn"
-                interval: 5000
-                signalNo: 12
-                onClick: "$HOME/.local/bin/rofi-vpn"
-                onRightClick: "$HOME/.local/bin/vpn-toggle"
-            }
-
-            // Network → the Quickshell Wi-Fi menu.
-            BarButton {
-                readonly property var wifiDev: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
-                readonly property var wired: Networking.devices.values.find(d => d.type === DeviceType.Wired && d.connected) ?? null
-                readonly property var net: (wifiDev?.networks.values ?? []).find(n => n.connected) ?? null
-                readonly property real strength: {
-                    const s = net?.signalStrength ?? 0;
-                    return s > 1 ? s / 100 : s;
-                }
-                icon: wired ? "lan"
-                    : net ? (strength > 0.75 ? "signal_wifi_4_bar" : strength > 0.5 ? "network_wifi_3_bar"
-                           : strength > 0.25 ? "network_wifi_2_bar" : "network_wifi_1_bar")
-                    : Networking.wifiEnabled ? "signal_wifi_bad" : "signal_wifi_off"
-                tooltip: wired ? `Network: ${wired.name}`
-                       : net ? `Network: ${net.name} (${Math.round(strength * 100)}%)`
-                       : "Network: Disconnected"
-                active: bar.openMenu === "wifi"
-                onClicked: bar.menuRequested("wifi")
-            }
-
-            ScriptButton {
-                exec: "$HOME/.local/bin/waybar-powerprofile"
-                interval: 30000
-                signalNo: 11
-                onClick: "$HOME/.local/bin/rofi-profile"
             }
 
             // Battery, with the charge-cap rule from waybar: plugged in and
