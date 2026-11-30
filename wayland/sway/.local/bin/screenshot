@@ -33,9 +33,15 @@ notify_saved() {
     # --type image/png so the clipboard advertises an image MIME; without it
     # wl-clipboard offers only a filename and pastes come out empty in chat/apps.
     wl-copy --type image/png < "$out"
-    notify-send -t 2000 -i "$out" "Screenshot · $1" \
-        "Saved + copied to clipboard
-${out/#$HOME/~}"
+    # Body: two short lines, no path or file name. Every shot lands in the
+    # same Screenshots dir under a timestamp name and the thumbnail shows
+    # which it is; the path wrapped the toast over three lines, and even the
+    # bare name (no spaces) broke awkwardly after "Saved as". (The old
+    # ${out/#$HOME/~} never shortened anything either: bash tilde-expands the
+    # ~ in the replacement right back to $HOME.)
+    notify-send -t 2000 -i "$out" "$1 captured" \
+        "Copied to the clipboard
+Saved to Screenshots"
 }
 
 case "${1:-region}" in
@@ -60,7 +66,7 @@ case "${1:-region}" in
         fi
         [ -n "$name" ] || { notify-send -u critical "Screenshot" "Couldn't determine the focused output."; exit 1; }
         grim -o "$name" "$out"
-        notify_saved "Monitor ($name)"
+        notify_saved "Monitor $name"
         ;;
     window)
         # Focused window's geometry (sway: from the tree, borders included).

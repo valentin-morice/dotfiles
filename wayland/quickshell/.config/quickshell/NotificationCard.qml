@@ -148,7 +148,10 @@ Rectangle {
             Label {
                 Layout.fillWidth: true
                 visible: text !== ""
-                text: root.notification?.body ?? ""
+                // StyledText treats a plain newline as a space (HTML rules),
+                // but notification bodies use \n for line breaks; dunst kept
+                // them. Turn them into <br> so multi-line bodies stay multi-line.
+                text: (root.notification?.body ?? "").replace(/\r?\n/g, "<br>")
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
                 maximumLineCount: root.toast ? 4 : 3
