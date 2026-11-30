@@ -42,10 +42,20 @@ PanelWindow {
     WlrLayershell.namespace: "qs-menu"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // Close on a click OUTSIDE the card. Decided by geometry, not by event
+    // routing: a TapHandler here still fired for clicks on the card's rows
+    // (Qt delivers taps to it even when the card accepts the press), so every
+    // row click closed the menu.
     Rectangle {
+        id: backdrop
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.35)
-        TapHandler { onTapped: root.open = false }
+        TapHandler {
+            onTapped: eventPoint => {
+                const p = card.mapFromItem(backdrop, eventPoint.position);
+                if (!card.contains(p)) root.open = false;
+            }
+        }
     }
 
     FocusScope {
@@ -80,8 +90,9 @@ PanelWindow {
             border.width: 1
             border.color: Theme.borderSoft
 
-            // Swallow clicks on the card so they don't reach the backdrop.
-            TapHandler {}
+            // Keep presses on the card's empty areas from reaching anything
+            // behind it (the backdrop's close check is geometric anyway).
+            MouseArea { anchors.fill: parent }
 
             ColumnLayout {
                 id: layout
