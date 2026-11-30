@@ -75,6 +75,9 @@ hl.config({
         disable_splash_rendering = true,
         force_default_wallpaper = 0,    -- awww draws the wallpaper
         focus_on_activate = true,       -- sway: focus_on_window_activation focus
+        -- If hyprlock ever crashes, `lock` from another tty can take over
+        -- the lock instead of leaving Hyprland's "lock failed" screen.
+        allow_session_lock_restore = true,
     },
     ecosystem = { no_update_news = true, no_donation_nag = true },
 })
@@ -97,6 +100,14 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "glide
 
 -- 3-finger swipe between workspaces, following the fingers (sway: bindgesture).
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+hl.config({
+    gestures = {
+        -- Finger travel for a full switch (default 300 had to go too far),
+        -- and a quick short flick counts too (default speed threshold 30).
+        workspace_swipe_distance = 150,
+        workspace_swipe_min_speed_to_force = 15,
+    },
+})
 
 ---------------------------------------------------------------------------
 -- Session start (sway: the exec / exec_always lines)

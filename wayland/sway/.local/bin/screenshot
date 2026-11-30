@@ -10,6 +10,9 @@
 # Every mode saves the file, copies it to the clipboard, and toasts a
 # confirmation — otherwise they'd be silent and you couldn't tell they fired.
 #
+# Works under sway and Hyprland: the output/window modes ask whichever
+# compositor is running (swaymsg / hyprctl) what has focus.
+#
 # Requires: grim, slurp, jq, wl-clipboard, libnotify (notify-send).
 set -euo pipefail
 
@@ -49,15 +52,23 @@ case "${1:-region}" in
         # Focused output name. Some sway builds don't populate .focused on
         # outputs, so fall back to the output that holds the focused workspace,
         # and bail with a toast rather than let `grim -o ""` abort under set -e.
-        name=$(swaymsg -t get_outputs | jq -r 'first(.[] | select(.focused)) | .name // empty')
-        [ -n "$name" ] || name=$(swaymsg -t get_workspaces | jq -r 'first(.[] | select(.focused)) | .output // empty')
+        if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+            name=$(hyprctl monitors -j | jq -r 'first(.[] | select(.focused)) | .name // empty')
+        else
+            name=$(swaymsg -t get_outputs | jq -r 'first(.[] | select(.focused)) | .name // empty')
+            [ -n "$name" ] || name=$(swaymsg -t get_workspaces | jq -r 'first(.[] | select(.focused)) | .output // empty')
+        fi
         [ -n "$name" ] || { notify-send -u critical "Screenshot" "Couldn't determine the focused output."; exit 1; }
         grim -o "$name" "$out"
         notify_saved "Monitor ($name)"
         ;;
     window)
-        # Focused view's geometry from the tree (borders included).
-        geom=$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | "\(.rect.x),\(.rect.y) \(.rect.width)x\(.rect.height)"' | head -n1)
+        # Focused window's geometry (sway: from the tree, borders included).
+        if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+            geom=$(hyprctl activewindow -j | jq -r 'select(.at) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')
+        else
+            geom=$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | "\(.rect.x),\(.rect.y) \(.rect.width)x\(.rect.height)"' | head -n1)
+        fi
         [ -n "$geom" ] || exit 0
         grim -g "$geom" "$out"
         notify_saved "Window"
