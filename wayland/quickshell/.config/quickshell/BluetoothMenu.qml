@@ -115,7 +115,11 @@ Popup {
 
     // Scan only while "Nearby Devices" is expanded in an open menu.
     function syncScan() {
-        if (adapter && powered) adapter.discovering = root.open && nearbySection.expanded;
+        if (!adapter || !powered) return;
+        // Only flip on a real change: stopping a scan that never started makes
+        // BlueZ answer "No discovery started" (logged as a warning).
+        const want = root.open && nearbySection.expanded;
+        if (adapter.discovering !== want) adapter.discovering = want;
     }
     onShown: syncScan()
     onHidden: { nearbySection.expanded = false; syncScan(); }  // a pair in flight still finishes

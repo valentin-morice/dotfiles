@@ -11,6 +11,9 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: 32
+    // Same gap below as the menu puts above (topMargin 4 after a group), so
+    // the header sits centred between the two lists when expanded.
+    Layout.bottomMargin: expanded ? 4 : 0
     radius: Theme.radiusRow
     color: hover.hovered ? Theme.bgSel : "transparent"
 

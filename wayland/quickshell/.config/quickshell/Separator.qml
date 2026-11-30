@@ -9,5 +9,6 @@ Rectangle {
     Layout.topMargin: 5
     Layout.bottomMargin: 5
     implicitHeight: 1
+    Layout.minimumHeight: 1     // never squeezed by a card height animation
     color: Theme.borderSoft
 }
