@@ -1,4 +1,5 @@
-// Quickshell entry point: the Bluetooth and Wi-Fi menus, the volume /
+// Quickshell entry point: the Bluetooth and Wi-Fi menus + the Settings
+// window behind their footers, the volume /
 // brightness / mic overlay, notifications (toasts + centre; Notifs.qml is the
 // D-Bus server that replaced dunst), and the menubar (Bar.qml), which takes
 // over from waybar when switched on.
@@ -6,6 +7,7 @@
 //   qs ipc call bar enable|disable|toggle|isEnabled   (swap waybar <-> this bar)
 //   qs ipc call bar signal <n>                 (~/.local/bin/bar-refresh)
 //   qs ipc call menu toggle bluetooth|wifi|notifications
+//   qs ipc call settings open|toggle wifi|bluetooth   (SettingsWindow.qml)
 //   qs ipc call launcher toggle                ($mod+d)
 //   qs ipc call dmenu run …                    (~/.local/bin/qs-dmenu, the rofi -dmenu drop-in)
 //   qs ipc call notifications toggleDnd|isDnd|hideToasts|clearAll
@@ -23,9 +25,10 @@ import Quickshell.Io
 ShellRoot {
     id: shell
 
-    BluetoothMenu { id: bluetooth }
-    WifiMenu { id: wifi; passwordDialog: wifiPassword }
+    BluetoothMenu { id: bluetooth; settings: settings }
+    WifiMenu { id: wifi; passwordDialog: wifiPassword; settings: settings }
     PasswordDialog { id: wifiPassword }
+    SettingsWindow { id: settings; passwordDialog: wifiPassword }
     Osd { id: osd }
     NotificationToasts {}
     NotificationCenter { id: center }
@@ -78,6 +81,15 @@ ShellRoot {
         function close(): void {
             for (const k in shell.menus) shell.menus[k].open = false;
         }
+    }
+
+    IpcHandler {
+        target: "settings"
+
+        // Not "show": the qs CLI parses that as its own `ipc show` subcommand.
+        function open(pane: string): void { settings.show(pane) }
+        function toggle(pane: string): void { settings.toggle(pane) }
+        function close(): void { settings.visible = false }
     }
 
     IpcHandler {

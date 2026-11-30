@@ -10,7 +10,7 @@ import Quickshell.Bluetooth
 //   (●) WH-CH720N                    80%
 //   Nearby Devices                      ›   ← collapsed; expanding it scans
 //   ─────────────────────────────────────
-//   Bluetooth Settings…                     ← bluetuith in a floating terminal
+//   Bluetooth Settings…                     ← the Settings window, Bluetooth pane
 //
 // Everything is a binding on BlueZ's D-Bus objects, so devices connect and
 // report battery in place while the menu is open.
@@ -22,21 +22,21 @@ import Quickshell.Bluetooth
 //
 // Limitation: Quickshell registers no BlueZ pairing agent, so only "just works"
 // pairing (headphones, speakers, mice) succeeds here. Devices that show or ask
-// for a PIN (most keyboards) go through Bluetooth Settings… / rofi-bluetooth.
+// for a PIN (most keyboards) go through bluetuith (linked from the Settings
+// pane) / rofi-bluetooth.
 Popup {
     id: root
     title: "Bluetooth"
     footerText: "Bluetooth Settings…"
-    onFooterClicked: Quickshell.execDetached(["ghostty", "--class=ghostty.netmenu", "-e", "bluetuith"])
+    onFooterClicked: settings?.show("bluetooth")
+
+    property SettingsWindow settings
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     readonly property bool powered: adapter?.enabled ?? false
     readonly property var devices: adapter?.devices.values ?? []
 
-    // BlueZ names a device with no advertised name after its address.
-    function hasRealName(d) {
-        return d.deviceName !== "" && !/^([0-9A-F]{2}[:-]){5}[0-9A-F]{2}$/i.test(d.name);
-    }
+    function hasRealName(d) { return Devices.hasRealName(d); }
 
     readonly property var known: devices
         .filter(d => d.paired || d.connected)
@@ -76,18 +76,7 @@ Popup {
         }
     }
 
-    function iconFor(d) {
-        const i = d.icon ?? "";
-        if (i.startsWith("audio-head")) return "headphones";
-        if (i.startsWith("audio")) return "speaker";
-        if (i === "input-mouse") return "mouse";
-        if (i === "input-keyboard") return "keyboard";
-        if (i === "input-gaming") return "sports_esports";
-        if (i === "input-tablet") return "stylus";
-        if (i.startsWith("phone")) return "smartphone";
-        if (i === "computer") return "computer";
-        return "bluetooth";
-    }
+    function iconFor(d) { return Devices.btIcon(d); }
 
     // Anything in flight (powering on to connect, pairing, (dis)connecting)
     // pulses the row's chip.
@@ -97,9 +86,7 @@ Popup {
             || d.state === BluetoothDeviceState.Disconnecting;
     }
 
-    function battery(d) {
-        return d.connected && d.batteryAvailable ? `${Math.round(d.battery * 100)}%` : "";
-    }
+    function battery(d) { return Devices.battery(d); }
 
     function activate(d) {
         if (!powered) {

@@ -10,7 +10,7 @@ import Quickshell.Networking
 //   (●) home-5G                             ← connected: accent chip
 //   Other Networks                      ›   ← collapsed unless nothing known is near
 //   ─────────────────────────────────────
-//   Wi-Fi Settings…                         ← nmtui in a floating terminal
+//   Wi-Fi Settings…                         ← the Settings window, Wi-Fi pane
 //
 // The list rescans and re-sorts in place while open (no fixed rescan_delay).
 // Click: saved/open network → connect; secured new network → the password
@@ -21,7 +21,9 @@ Popup {
     id: root
     title: "Wi-Fi"
     footerText: "Wi-Fi Settings…"
-    onFooterClicked: Quickshell.execDetached(["ghostty", "--class=ghostty.netmenu", "-e", "nmtui"])
+    onFooterClicked: settings?.show("wifi")
+
+    property SettingsWindow settings
 
     readonly property WifiDevice wifi:
         Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
@@ -40,15 +42,8 @@ Popup {
     // The shell's single password dialog (set in shell.qml).
     property PasswordDialog passwordDialog
 
-    function strength(n) {
-        const s = n.signalStrength > 1 ? n.signalStrength / 100 : n.signalStrength;
-        return s > 0.75 ? "signal_wifi_4_bar" : s > 0.5 ? "network_wifi_3_bar"
-             : s > 0.25 ? "network_wifi_2_bar" : "network_wifi_1_bar";
-    }
-
-    function secured(n) {
-        return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe;
-    }
+    function strength(n) { return Devices.wifiIcon(n); }
+    function secured(n) { return Devices.secured(n); }
 
     // The saved network the user just clicked. Only ITS failure may open the
     // password dialog: NetworkManager also auto-connects to saved networks in

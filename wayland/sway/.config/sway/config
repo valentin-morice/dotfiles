@@ -286,6 +286,10 @@ for_window [app_id="ghostty.netmenu"] floating enable, resize set width 900 px h
 # sized to fit the two-column sheet without scrolling.
 for_window [app_id="ghostty.keybind-help"] floating enable, resize set width 1000 px height 820 px, move position center
 
+# Quickshell's Settings window (SettingsWindow.qml, the menus' "… Settings…"):
+# a normal toplevel, so float + centre it like the other pop-up windows.
+for_window [app_id="org.quickshell" title="^Settings$"] floating enable, resize set width 780 px height 560 px, move position center
+
 # Keep the screen awake for fullscreen video (movies). Browsers only request
 # the Wayland idle-inhibit protocol unreliably, so pin it to fullscreen state
 # instead: no dim at 9min / lock at 10min (see idle.sh) while a browser window

@@ -280,6 +280,8 @@ local function float_center(name, match, w, h)
 end
 float_center("netmenu",      { class = "^ghostty\\.netmenu$" }, 900, 600)
 float_center("keybind-help", { class = "^ghostty\\.keybind-help$" }, 1000, 820)
+-- Quickshell's Settings window (SettingsWindow.qml, the menus' "… Settings…").
+float_center("qs-settings",  { class = "^org\\.quickshell$", title = "^Settings$" }, 780, 560)
 float_center("polkit",       { class = "^polkit-gnome-authentication-agent-1$" })
 float_center("portal-gtk",   { class = "^xdg-desktop-portal-gtk$" })
 float_center("print-settings", { class = "^system-config-printer$", title = "^Print Settings - " }, 900, 600)
