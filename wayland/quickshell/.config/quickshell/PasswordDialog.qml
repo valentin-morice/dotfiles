@@ -217,7 +217,7 @@ PanelWindow {
                             ? `This network is protected with ${root.securityName(root.network)}.`
                             : "This network is password protected."
                         color: Theme.muted
-                        font.pixelSize: Theme.textSmall
+                        px: Theme.textSmall
                     }
 
                     // Password field with a show/hide eye.
@@ -281,7 +281,7 @@ PanelWindow {
                         Layout.topMargin: 6
                         text: root.error || " "
                         color: Theme.urgent
-                        font.pixelSize: Theme.textSmall
+                        px: Theme.textSmall
                     }
 
                     // Two equal buttons across the full width (macOS style):

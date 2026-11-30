@@ -71,7 +71,7 @@ Rectangle {
             visible: text !== "" && !(root.actionIcon !== "" && hover.hovered)
             text: root.trailingText
             color: root.trailingColor
-            font.pixelSize: Theme.textSmall
+            px: Theme.textSmall
             Layout.rightMargin: 4
         }
 

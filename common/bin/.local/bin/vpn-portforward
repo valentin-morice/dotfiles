@@ -27,7 +27,7 @@ lease=60 renew=45 idle=2       # seconds; idle is the tunnel-up poll, kept
 state="${XDG_RUNTIME_DIR:-/tmp}/vpn-port"
 
 log() { printf '%s\n' "$*"; }  # stdout lands in the journal
-refresh() { pkill -RTMIN+12 waybar 2>/dev/null || true; }
+refresh() { "$HOME/.local/bin/bar-refresh" 12; }
 
 set_port() {  # $1 = port, or empty for none; only acts on a change
     [ "$1" = "$port" ] && return

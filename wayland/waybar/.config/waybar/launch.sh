@@ -34,6 +34,11 @@ esac
 
 prepare
 
+# The Quickshell bar is switched on (BarState.qml writes 1 to this file): it is
+# the bar, so don't bring waybar up next to it. theme-render and sway reloads
+# call this script; without the check they'd resurrect a second bar.
+[ "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-bar" 2>/dev/null)" = 1 ] && exit 0
+
 # waybar is launched against the overlay (style-live.css), which just @imports
 # style.css — that overlay is the file waybar's reload_style_on_change watches.
 # On a theme switch theme-render has already re-rendered style.css; rewriting the

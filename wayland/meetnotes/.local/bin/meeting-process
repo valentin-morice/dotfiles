@@ -46,7 +46,7 @@ prompt_file="$HOME/.config/meetnotes/notes-prompt.md"
 PATH="$HOME/.local/bin:$PATH"
 
 notify() { timeout 5 dunstify -a meetnotes "$@" >/dev/null 2>&1 || true; }
-refresh() { pkill -RTMIN+13 waybar 2>/dev/null || true; }
+refresh() { "$HOME/.local/bin/bar-refresh" 13; }
 
 # The bar's "processing" marker, named after our systemd unit (meeting-record
 # pre-creates it so the bar never flashes idle); a hand run makes its own.

@@ -33,7 +33,7 @@ PanelWindow {
     ListView {
         id: list
         x: 24
-        y: 40                               // 32px bar + 8px, like the menus
+        y: Compositor.topInset              // under the bar, or 8px over fullscreen
         width: 360
         height: contentHeight
         interactive: false

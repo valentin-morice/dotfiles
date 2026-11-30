@@ -1,0 +1,17 @@
+[Unit]
+Description=Fall back to waybar after Quickshell failed for good
+# Triggered by quickshell.service's OnFailure=. Hands the bar back to waybar:
+# clears the "Quickshell bar on" flag that waybar.service's ExecCondition
+# checks, then starts waybar. Notifications need nothing here: dunst is
+# D-Bus-activated on the next one.
+
+[Service]
+Type=oneshot
+# systemd fires OnFailure= on EVERY failure, including ones Restart= is about
+# to retry (a config typo that's fixed seconds later flipped the bar back).
+# Only act once Quickshell is really given up on: state "failed" (restart
+# limit hit), not "activating (auto-restart)". The short sleep lets systemd
+# settle the unit into that state first.
+ExecCondition=/bin/sh -c 'sleep 3; systemctl --user is-failed --quiet quickshell.service'
+ExecStart=/bin/sh -c 'echo 0 > %h/.local/state/quickshell-bar'
+ExecStart=/usr/bin/systemctl --user start waybar.service

@@ -24,6 +24,7 @@ Singleton {
     readonly property color mutedDim: p.mutedDim
     readonly property color accent: p.accent
     readonly property color accentText: p.accentText
+    readonly property color accentMuted: p.accentMuted   // workspace shown on another output
     readonly property color secondary: p.secondary
     readonly property color urgent: p.urgent
     readonly property color good: p.good
@@ -66,6 +67,7 @@ Singleton {
             property string mutedDim: "#6e6e6e"
             property string accent: "#5294e2"
             property string accentText: "#0d0d0d"
+            property string accentMuted: "#31465f"
             property string secondary: "#e0a552"
             property string urgent: "#ff5555"
             property string good: "#6cc08b"

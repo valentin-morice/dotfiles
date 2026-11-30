@@ -32,7 +32,7 @@ BITRATE="${BITRATE:-64k}"
 
 # Capped: a wedged dunst (the glycin icon-load hang) must not wedge us.
 notify() { timeout 5 dunstify -a meetnotes "$@" >/dev/null 2>&1 || true; }
-refresh() { pkill -RTMIN+13 waybar 2>/dev/null || true; }
+refresh() { "$HOME/.local/bin/bar-refresh" 13; }
 
 # Serialise toggles: a double-click must not start two recorders or stop one
 # that is still coming up.

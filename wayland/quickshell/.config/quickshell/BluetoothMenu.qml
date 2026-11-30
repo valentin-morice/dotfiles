@@ -181,7 +181,7 @@ Popup {
         visible: root.powered && nearbySection.expanded && root.nearby.length === 0
         text: "Put a device in pairing mode to see it here"
         dim: true
-        font.pixelSize: Theme.textSmall
+        px: Theme.textSmall
         wrapMode: Text.Wrap
         Layout.fillWidth: true
         Layout.leftMargin: 10

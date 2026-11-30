@@ -81,7 +81,7 @@ Popup {
         visible: Networking.wifiEnabled && root.wifi !== null && root.networks.length === 0
         text: "Looking for networks…"
         dim: true
-        font.pixelSize: Theme.textSmall
+        px: Theme.textSmall
         Layout.leftMargin: 10
         Layout.preferredHeight: 32
     }

@@ -10,7 +10,7 @@ if pgrep -x wf-recorder >/dev/null; then
     # Wait for wf-recorder to finish flushing the file before refreshing the bar,
     # so the REC label clears cleanly instead of lingering during shutdown.
     for _ in $(seq 20); do pgrep -x wf-recorder >/dev/null || break; sleep 0.1; done
-    pkill -RTMIN+8 waybar 2>/dev/null || true   # set -e: waybar may not be up
+    "$HOME/.local/bin/bar-refresh" 8   # set -e: waybar may not be up
     dunstify -u low "Recording saved" "$(cat "$pathfile" 2>/dev/null || echo 'done')"
     exit 0
 fi
@@ -36,6 +36,6 @@ if ! kill -0 "$rec" 2>/dev/null; then
 fi
 printf '%s\n' "$out" > "$pathfile"
 dunstify -u low "Recording started" "Press the bind again to stop."
-pkill -RTMIN+8 waybar 2>/dev/null || true   # set -e: waybar may not be up
+"$HOME/.local/bin/bar-refresh" 8   # set -e: waybar may not be up
 # Block until stopped (the next invocation SIGINTs it -> non-zero is expected).
 wait "$rec" || true

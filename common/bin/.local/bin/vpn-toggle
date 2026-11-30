@@ -27,7 +27,7 @@ set -u
 toast() {
     timeout 3 notify-send -h string:x-canonical-private-synchronous:vpn "$@" || true
 }
-refresh() { pkill -RTMIN+12 waybar 2>/dev/null || true; }
+refresh() { "$HOME/.local/bin/bar-refresh" 12; }
 
 # Return to waybar at once and do the work in a detached copy. Before every
 # run of a polling custom module's exec (interval or signal), waybar's worker

@@ -107,7 +107,7 @@ PanelWindow {
                 // 32px visible bar + 8px gap; 8px in from the right edge.
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.topMargin: 40
+                anchors.topMargin: Compositor.topInset   // under the bar, or 8px over fullscreen
                 anchors.rightMargin: 8
                 width: root.cardWidth
                 height: Math.min(layout.implicitHeight + 2 * root.pad, parent.height - 56)
@@ -148,8 +148,10 @@ PanelWindow {
                         Label {
                             text: root.title
                             color: Theme.fg
-                            font.pixelSize: Theme.textBody
-                            font.weight: Font.Bold
+                            px: Theme.textBody
+                            // Semibold, like the bar's app name: full bold at
+                            // 13px closes up the letters.
+                            font.weight: Font.DemiBold
                             Layout.fillWidth: true
                         }
                         Item {

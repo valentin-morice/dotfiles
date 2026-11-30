@@ -1,8 +1,13 @@
-// Quickshell entry point, running alongside waybar: the Bluetooth and Wi-Fi
-// menus, the volume / brightness / mic overlay, and notifications (toasts +
-// centre; Notifs.qml is the D-Bus server that replaced dunst).
+// Quickshell entry point: the Bluetooth and Wi-Fi menus, the volume /
+// brightness / mic overlay, notifications (toasts + centre; Notifs.qml is the
+// D-Bus server that replaced dunst), and the menubar (Bar.qml), which takes
+// over from waybar when switched on.
 //
+//   qs ipc call bar enable|disable|toggle|isEnabled   (swap waybar <-> this bar)
+//   qs ipc call bar signal <n>                 (~/.local/bin/bar-refresh)
 //   qs ipc call menu toggle bluetooth|wifi|notifications
+//   qs ipc call launcher toggle                ($mod+d)
+//   qs ipc call dmenu run …                    (~/.local/bin/qs-dmenu, the rofi -dmenu drop-in)
 //   qs ipc call notifications toggleDnd|isDnd|hideToasts|clearAll
 //   qs ipc call osd volume <0-100> <muted>     (~/.local/bin/volume-notify)
 //   qs ipc call osd brightness <0-100>         (~/.local/bin/brightness-notify)
@@ -24,19 +29,47 @@ ShellRoot {
     Osd { id: osd }
     NotificationToasts {}
     NotificationCenter { id: center }
+    Picker { id: picker }
+    Launcher { id: launcher; picker: picker }
+    Dmenu { id: dmenu; picker: picker }
 
     readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center })
+
+    // Which menu is open ("" = none); the bar highlights its item.
+    readonly property string openMenu: bluetooth.open ? "bluetooth"
+                                     : wifi.open ? "wifi"
+                                     : center.open ? "notifications" : ""
+
+    function toggleMenu(name) {
+        const m = menus[name];
+        if (!m) { console.warn(`menu: unknown "${name}"`); return; }
+        const willOpen = !m.open;
+        for (const k in menus) menus[k].open = false;
+        m.open = willOpen;
+    }
+
+    Variants {
+        model: Quickshell.screens
+        Bar {
+            openMenu: shell.openMenu
+            onMenuRequested: name => shell.toggleMenu(name)
+        }
+    }
+
+    IpcHandler {
+        target: "bar"
+
+        function enable(): void { BarState.setEnabled(true) }
+        function disable(): void { BarState.setEnabled(false) }
+        function toggle(): void { BarState.setEnabled(!BarState.enabled) }
+        function isEnabled(): bool { return BarState.enabled }
+        function signal(n: int): void { BarState.refresh(n) }
+    }
 
     IpcHandler {
         target: "menu"
 
-        function toggle(name: string): void {
-            const m = shell.menus[name];
-            if (!m) { console.warn(`menu: unknown "${name}"`); return; }
-            const willOpen = !m.open;
-            for (const k in shell.menus) shell.menus[k].open = false;
-            m.open = willOpen;
-        }
+        function toggle(name: string): void { shell.toggleMenu(name) }
 
         function close(): void {
             for (const k in shell.menus) shell.menus[k].open = false;
@@ -61,5 +94,17 @@ ShellRoot {
         // stay in the centre.
         function hideToasts(): void { Notifs.hideAllToasts() }
         function clearAll(): void { Notifs.clearAll() }
+    }
+
+    IpcHandler {
+        target: "launcher"
+        function toggle(): void { if (picker.open) picker.finish(null, false); else launcher.open(); }
+    }
+
+    IpcHandler {
+        target: "dmenu"
+        function run(prompt: string, rows: string, answer: string, flags: string): void {
+            dmenu.run(prompt, rows, answer, flags);
+        }
     }
 }

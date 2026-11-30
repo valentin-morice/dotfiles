@@ -116,7 +116,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.timeText
                         color: Theme.mutedDim
-                        font.pixelSize: Theme.textSmall
+                        px: Theme.textSmall
                         opacity: hover.hovered ? 0 : 1
                         Behavior on opacity { NumberAnimation { duration: 100 } }
                     }

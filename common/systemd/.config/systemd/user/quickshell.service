@@ -10,9 +10,16 @@ After=graphical-session.target
 # meanwhile. Recover with: systemctl --user reset-failed quickshell
 StartLimitIntervalSec=60
 StartLimitBurst=5
+# Given up for good: put waybar back so there's always a bar.
+OnFailure=quickshell-failed.service
 
 [Service]
 Type=simple
+# The user manager's PATH is just /usr/local/bin:/usr/bin, but everything the
+# shell launches (bar clicks → rofi-vpn, rofi-profile …) calls the dotfiles'
+# helpers by name (qs-dmenu, bar-refresh). Without ~/.local/bin those scripts
+# start, fail to find them, and exit silently: "click does nothing".
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
 # Quickshell is the notification server (Notifs.qml). dunst is only the
 # fallback: D-Bus-activated by the next notify-send while Quickshell is down.
 # Stop it on (re)start so Quickshell can take org.freedesktop.Notifications

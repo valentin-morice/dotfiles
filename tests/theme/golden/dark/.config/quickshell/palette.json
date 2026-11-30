@@ -9,6 +9,7 @@
   "mutedDim": "#6e6e6e",
   "accent": "#5294e2",
   "accentText": "#0d0d0d",
+  "accentMuted": "#31465f",
   "secondary": "#e0a552",
   "urgent": "#ff5555",
   "good": "#6cc08b",

@@ -16,6 +16,11 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
+# Stand down while the Quickshell bar is switched on (BarState.qml writes 1
+# here), so login doesn't start a second bar. quickshell-failed.service writes
+# 0 before starting this unit, so the fallback still works.
+# %h = home; $$ = a literal $ for the shell (systemd expands a bare $ itself).
+ExecCondition=/bin/sh -c '[ "$$(cat %h/.local/state/quickshell-bar 2>/dev/null)" != 1 ]'
 # Guarantees the theme-rendered config + the style overlay exist before waybar
 # reads them, so this unit is self-sufficient when sway-session.target starts it
 # and launch.sh never runs. --prepare is the one mode that must not touch

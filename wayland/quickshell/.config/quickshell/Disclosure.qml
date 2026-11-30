@@ -29,7 +29,7 @@ Rectangle {
         Label {
             text: root.text
             color: Theme.muted
-            font.pixelSize: Theme.textSmall
+            px: Theme.textSmall
             font.weight: Font.DemiBold
             Layout.fillWidth: true
         }
@@ -37,7 +37,7 @@ Rectangle {
             visible: text !== ""
             text: root.note
             color: Theme.mutedDim
-            font.pixelSize: Theme.textSmall
+            px: Theme.textSmall
         }
         Icon {
             name: "chevron_right"

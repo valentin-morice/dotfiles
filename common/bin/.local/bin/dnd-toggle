@@ -15,4 +15,4 @@ elif [ "$(dunstctl is-paused 2>/dev/null)" = "true" ]; then
 else
     dunstctl set-pause-level 50
 fi
-pkill -RTMIN+9 waybar 2>/dev/null || true
+"$HOME/.local/bin/bar-refresh" 9

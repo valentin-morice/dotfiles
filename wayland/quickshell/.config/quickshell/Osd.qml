@@ -66,7 +66,7 @@ PanelWindow {
     // mask makes the whole window click-through, so it never blocks the bar or
     // whatever is under it while showing.
     anchors { top: true; left: true; right: true }
-    implicitHeight: 40 + card.height + 32
+    implicitHeight: Compositor.topInset + card.height + 32
     mask: Region {}
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
@@ -93,7 +93,7 @@ PanelWindow {
             id: card
             anchors.top: parent.top
             anchors.right: parent.right
-            anchors.topMargin: 40           // 32px bar + 8px, like the menus
+            anchors.topMargin: Compositor.topInset   // under the bar, or 8px over fullscreen
             anchors.rightMargin: 8
             width: 320
             height: layout.implicitHeight + 2 * 12
@@ -137,7 +137,7 @@ PanelWindow {
                     Label {
                         text: root.value
                         color: Theme.muted
-                        font.pixelSize: Theme.textSmall
+                        px: Theme.textSmall
                         Layout.rightMargin: 2
                     }
                 }
