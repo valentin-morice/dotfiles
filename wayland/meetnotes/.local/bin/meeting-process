@@ -11,14 +11,19 @@
 #      side goes through meetnotes-aec (WebRTC AEC3, ~/.config/meetnotes/aec)
 #      with R as the reference: on laptop speakers the mic records the call
 #      again, and whisper would transcribe the other side a second time as Me.
-#   2. whisper.cpp on each channel, plus Silero VAD run SEPARATELY on it.
-#      Each channel is silent half the time and whisper invents text in
-#      silence ("Thank you." every 30s), so segments that don't overlap real
-#      speech get dropped. whisper's BUILT-IN --vad is deliberately not used:
-#      it transcribes the speech-only concatenation and maps times back, and
-#      a segment starting right after a skipped gap comes back stamped at the
-#      END of the previous speech (tested: 26.5s speech reported at 10.4s).
-#      That would scramble Me/Them ordering; native timestamps don't.
+#   2. Silero VAD on each channel, then its speech regions packed into
+#      speech-only chunks of ~2 min, and whisper.cpp run over every chunk of
+#      both channels in ONE process (model loaded once), each chunk starting
+#      from a fresh context. Each channel is silent about half the time, so
+#      this halves the GPU work. Fresh contexts matter as much: over a whole
+#      file, whisper feeds its own output back in, so one window that drops
+#      punctuation or falls into a repetition loop drags the following minutes
+#      along with it (seen: the last 3 min of a call in lowercase, a 25 s
+#      "on a pas la notion de page" loop). A chunk contains the damage.
+#      whisper's BUILT-IN --vad does the same packing but maps times back
+#      wrong (1.9.5: a segment right after a skipped gap is stamped at the END
+#      of the previous speech, 26.5s reported as 10.4s), which would scramble
+#      Me/Them ordering, so chunks.json keeps our own map and jq remaps.
 #   3. merge both channels' segments by start time into transcript.md
 #   4. claude -p (no tools, no MCP, no settings/hooks) -> notes.md
 #   5. rename "<date> <HHMM>" -> "<date> <HHMM> <slug of the notes' title>"
@@ -78,15 +83,16 @@ flock 8
 # Merge by start time; consecutive segments from the same speaker become one
 # paragraph stamped with its first segment's time, until a 30s+ pause. Drops empty text and the
 # whole-segment non-speech tags whisper emits ([BLANK_AUDIO], (music), ...).
-# A segment survives only if >= 30% of its span is VAD speech: hallucinated
-# filler in silence overlaps ~0, while a real short "yes" overlaps fully.
+# A segment survives only if >= 30% of its span is VAD speech (a backstop now
+# that whisper only hears speech: hallucinated filler in silence overlaps ~0,
+# a real short "yes" fully), and only if it has a letter ("..." does not).
 read -r -d '' merge <<'JQ' || true
 def speech($a; $b; $v):
   [ $v[] | ([.e, $b] | min) - ([.s, $a] | max) | select(. > 0) ] | add // 0;
 def segs($f; $v; $who):
   ($f[0].transcription // [])[]
   | {t: .offsets.from, end: .offsets.to, who: $who, text: (.text | gsub("^\\s+|\\s+$"; ""))}
-  | select(.text != "" and (.text | test("^[\\[(].*[\\])]$") | not))
+  | select((.text | test("\\p{L}")) and (.text | test("^[\\[(].*[\\])]$") | not))
   | select(speech(.t; .end; $v[0]) >= 0.3 * ([.end - .t, 1] | max));
 def pad: tostring | if length < 2 then "0" + . else . end;
 def stamp: (. / 1000 | floor) as $s
@@ -146,27 +152,77 @@ if [ ! -s "$dir/transcript.md" ]; then
         -af "pan=mono|c0=c1" -ar 16000 -c:a pcm_s16le "$tmp/them.wav" \
         || fail "couldn't decode audio.opus"
 
-    # -bs/-bo 1 = greedy decoding: ~35% faster than whisper.cpp's beam search 5
-    # on a real meeting, no worse. The prompt is re-fed to every 30s window
-    # (--carry-initial-prompt): without it a window that starts unpunctuated
-    # locks the whole rest of the file into lowercase run-ons, and it carries
-    # the names/jargon whisper otherwise mishears (config.local).
-    wargs=(-m "$model" -l "$WHISPER_LANG" -t "$WHISPER_THREADS"
-           -bs "$WHISPER_BEAM" -bo "$WHISPER_BEAM" --suppress-nst -oj -np)
-    [ -n "$WHISPER_PROMPT" ] && wargs+=(--prompt "$WHISPER_PROMPT" --carry-initial-prompt)
-
+    # Pack each channel's speech into chunks. VAD regions (centiseconds,
+    # "start = 29.00, end = 221.00", padded 200 ms so word edges survive) ->
+    # [{s,e}] ms -> overlaps merged -> greedily grouped into chunks of at most
+    # $chunk_ms of speech (a longer single region gets a chunk of its own).
+    # Each region in a chunk records p (its offset inside the chunk wav), o (its
+    # offset in the channel) and d (its length): the map back to real time.
+    chunk_ms=120000
+    wargs=()
     for side in me them; do
-        # -oj -of: JSON with per-segment millisecond offsets -> $tmp/$side.json
-        # --suppress-nst: no "(music)"-style non-speech tokens.
-        whisper-cli "${wargs[@]}" -f "$tmp/$side.wav" -of "$tmp/$side" \
-            || fail "whisper failed on the '$side' channel"
-        # Speech regions in centiseconds ("start = 29.00, end = 221.00")
-        # -> [{s,e}] in ms. -vp 200 pads each region so word edges count.
         whisper-vad-speech-segments -vm "$vad" -f "$tmp/$side.wav" -vp 200 -np 2>/dev/null \
             | sed -n 's/.*start = \([0-9.]*\), end = \([0-9.]*\).*/\1 \2/p' \
             | jq -Rn '[inputs | split(" ") | map(tonumber * 10) | {s: .[0], e: .[1]}]' \
             > "$tmp/$side.vad.json" \
             || fail "VAD failed on the '$side' channel"
+        jq --argjson max "$chunk_ms" '
+            sort_by(.s)
+            | reduce .[] as $r ([];
+                if length > 0 and $r.s <= .[-1].e
+                then .[-1].e = ([.[-1].e, $r.e] | max) else . + [$r] end)
+            | reduce .[] as $r ([]; ($r.e - $r.s) as $d
+                | if length > 0 and .[-1].len + $d <= $max
+                  then .[-1].regs += [{p: .[-1].len, o: $r.s, d: $d}] | .[-1].len += $d
+                  else . + [{regs: [{p: 0, o: $r.s, d: $d}], len: $d}] end)' \
+            "$tmp/$side.vad.json" > "$tmp/$side.chunks.json" \
+            || fail "couldn't plan the '$side' chunks"
+        n=$(jq length "$tmp/$side.chunks.json")
+        for ((k = 0; k < n; k++)); do
+            # atrim each region, concat them: sample-exact, unlike aselect.
+            graph=$(jq -r --argjson k "$k" '.[$k].regs as $r
+                | ([$r | to_entries[]
+                    | "[0:a]atrim=start=\(.value.o / 1000):end=\((.value.o + .value.d) / 1000),asetpts=PTS-STARTPTS[a\(.key)];"]
+                   | join(""))
+                  + ([range($r | length) | "[a\(.)]"] | join(""))
+                  + "concat=n=\($r | length):v=0:a=1[o]"' "$tmp/$side.chunks.json")
+            ffmpeg -hide_banner -nostdin -loglevel error -y -i "$tmp/$side.wav" \
+                -filter_complex "$graph" -map "[o]" -c:a pcm_s16le "$tmp/$side.$k.wav" \
+                || fail "couldn't cut the '$side' chunks"
+            # -oj -of: JSON with per-segment millisecond offsets -> $side.$k.json
+            wargs+=(-f "$tmp/$side.$k.wav" -of "$tmp/$side.$k")
+        done
+    done
+
+    # -bs/-bo 1 = greedy decoding: ~35% faster than whisper.cpp's beam search 5
+    # on a real meeting, no worse. --suppress-nst: no "(music)"-style tokens.
+    # The prompt is re-fed to every 30s window (--carry-initial-prompt): it's
+    # what keeps punctuation on and carries the names/jargon whisper otherwise
+    # mishears (config.local).
+    if [ ${#wargs[@]} -gt 0 ]; then
+        pargs=()
+        [ -n "$WHISPER_PROMPT" ] && pargs=(--prompt "$WHISPER_PROMPT" --carry-initial-prompt)
+        whisper-cli -m "$model" -l "$WHISPER_LANG" -t "$WHISPER_THREADS" \
+                -bs "$WHISPER_BEAM" -bo "$WHISPER_BEAM" --suppress-nst -oj -np \
+                "${pargs[@]}" "${wargs[@]}" \
+            || fail "whisper failed"
+    fi
+
+    # Chunk offsets -> channel offsets: a time t inside chunk k falls in the
+    # last region starting at or before it, at o + (t - p), clamped to the
+    # region's end. Back in whisper's own {transcription: [...]} shape.
+    for side in me them; do
+        n=$(jq length "$tmp/$side.chunks.json")
+        for ((k = 0; k < n; k++)); do cat "$tmp/$side.$k.json"; done \
+            | jq -s --slurpfile ch "$tmp/$side.chunks.json" '
+                def remap($regs): . as $t
+                  | ([$regs[] | select(.p <= $t)] | last) as $r
+                  | $r.o + ([$t - $r.p, $r.d] | min);
+                {transcription: [to_entries[] | $ch[0][.key].regs as $regs
+                  | .value.transcription[]
+                  | .offsets.from |= remap($regs) | .offsets.to |= remap($regs)]}' \
+            > "$tmp/$side.json" \
+            || fail "couldn't remap the '$side' timestamps"
     done
 
     jq -rn --slurpfile me "$tmp/me.json" --slurpfile them "$tmp/them.json" \

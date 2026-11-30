@@ -13,7 +13,8 @@ Transcript quirks to correct for silently:
 - Speech recognition errors: fix obvious mis-hearings of names, products and
   jargon when context makes the intended word clear. Never invent content.
 - Write the notes in the language the meeting was held in. If it mixed
-  languages, use the dominant one.
+  languages, use the dominant one. That includes the section headings and
+  field labels of the template below: translate them too.
 
 Output ONLY the Markdown notes, no preamble, in exactly this shape:
 
