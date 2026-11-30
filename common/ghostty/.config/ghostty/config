@@ -31,3 +31,7 @@ gtk-titlebar = false
 # Links: Ctrl+click opens them (Ghostty's own handler; it has no keyboard hint
 # mode like alacritty's Ctrl+Shift+O, and can't be pointed at open-link).
 link-url = true
+
+# No OSC 9;4 progress bar along the top: Claude Code reports "busy" with it,
+# and the blue bar clashed with the focused window's accent border.
+progress-style = false

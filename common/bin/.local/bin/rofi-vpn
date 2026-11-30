@@ -191,7 +191,7 @@ def main():
         rows.append(row("flag", name, f"connected · {code}" if code == here else code))
         actions.append(["connect", "--country", code, "--p2p"])
 
-    i = rofi(rows, "vpn")
+    i = rofi(rows, "VPN")
     if i is None or actions[i] is None:
         return
     subprocess.run([VPN_TOGGLE, *actions[i]])  # returns at once; it detaches

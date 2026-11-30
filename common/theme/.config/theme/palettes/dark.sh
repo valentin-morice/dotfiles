@@ -43,7 +43,10 @@ export THEME_urgent_fixed=#d63b30
 # black stays dark and white stays light in BOTH themes so palette-driven TUIs
 # (nmtui/newt, bluetooth TUIs) that paint with ANSI 0/7 stay legible; the six
 # hues track the theme accents. blue == accent by design.
-export THEME_ansi_black=#1a1a1a
+# ansi_black = the terminal background (THEME_bg_alt): curses apps that paint
+# their background "black" (cmatrix) then blend into ghostty instead of
+# showing a slightly lighter block. Was #1a1a1a.
+export THEME_ansi_black=#141414
 export THEME_ansi_red=#ff5555
 export THEME_ansi_green=#6cc08b
 export THEME_ansi_yellow=#e0a552
@@ -73,7 +76,9 @@ export THEME_accent_muted=#31465f
 # Borders
 export THEME_border=#1f1f1f
 export THEME_border_inactive=#333333
-export THEME_border_unfocused=#222222
+# Unfocused window border: a clear step lighter than the window (#141414), the
+# mirror of light's step darker. #222222 sat too close and barely showed.
+export THEME_border_unfocused=#333333
 export THEME_border_med=#444444
 export THEME_urgent_dark=#900000
 # Text on the urgent (dark-red) titlebar. A dedicated key, not THEME_fg, so it

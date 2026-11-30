@@ -64,7 +64,9 @@ export THEME_accent_muted=#a8c2dc
 # Borders
 export THEME_border=#d3dae0
 export THEME_border_inactive=#c2cad1
-export THEME_border_unfocused=#dde2e7
+# Unfocused window border: a clear step darker than the window (#e9eef2), the
+# mirror of dark's step lighter. #dde2e7 sat too close and read as a pale halo.
+export THEME_border_unfocused=#c2cad1
 export THEME_border_med=#c2cad1
 export THEME_urgent_dark=#9e2820
 # Text on the urgent (dark-red) titlebar — near-white for ~7:1 on the red, vs

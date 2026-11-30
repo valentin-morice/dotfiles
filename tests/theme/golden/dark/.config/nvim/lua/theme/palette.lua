@@ -40,7 +40,7 @@ return {
   -- Terminal ANSI 16 (also the syntax hues: green/magenta/cyan have no
   -- standalone THEME_ key — the ANSI palette is their single source of truth).
   ansi = {
-    black = "#1a1a1a",
+    black = "#141414",
     red = "#ff5555",
     green = "#6cc08b",
     yellow = "#e0a552",

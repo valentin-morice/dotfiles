@@ -51,6 +51,7 @@ PanelWindow {
         // not a floating card. One hairline in the cards' border colour gives
         // a crisp edge in both themes.
         Rectangle {
+            z: 1                        // over the workspace blocks too
             anchors.bottom: parent.bottom
             width: parent.width
             height: 1
@@ -58,36 +59,41 @@ PanelWindow {
         }
 
         // ---- left: workspaces + focused app ---------------------------------
-        RowLayout {
+        // Workspaces: an exact copy of waybar's blocks (waybar.style.css.tmpl):
+        // flat, full bar height, square, flush against each other and the
+        // screen edge, 11px padding, JetBrainsMono Nerd Font Mono 14px/600.
+        // Fills: bg_section · hover bg_hover · other screen accent_muted (fg
+        // text) · focused accent (bg text) · urgent (bg text). No transition,
+        // like waybar (one would smear the accent block while navigating).
+        Row {
+            id: workspaces
             anchors.left: parent.left
-            anchors.leftMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
 
             Repeater {
                 model: Compositor.workspacesOn(bar.modelData.name)
                 delegate: Rectangle {
                     id: pill
                     required property var modelData
-                    implicitWidth: Math.max(24, wsLabel.implicitWidth + 14)
-                    implicitHeight: 22
-                    radius: 6
+                    // Square for single digits (32x32), wider for longer names.
+                    width: Math.max(height, wsLabel.implicitWidth + 22)
+                    height: parent.height
                     color: modelData.urgent ? Theme.urgent
                          : modelData.focused ? Theme.accent
                          : modelData.visible ? Theme.accentMuted
-                         : wsMouse.containsMouse ? Theme.bgSel
-                         // Transparent *grey*, not "transparent" (= black):
-                         // fading to black at 0 alpha flashes darker on leave.
-                         : Qt.rgba(Theme.bgSel.r, Theme.bgSel.g, Theme.bgSel.b, 0)
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                         : wsMouse.containsMouse ? Theme.bgHover
+                         : Theme.bgSection
 
-                    Label {
+                    Text {
                         id: wsLabel
                         anchors.centerIn: parent
                         text: pill.modelData.name
+                        font.family: "JetBrainsMono Nerd Font Mono"
+                        font.pixelSize: 14
                         font.weight: Font.DemiBold
-                        px: 12
-                        color: pill.modelData.focused || pill.modelData.urgent ? Theme.accentText
+                        renderType: Text.NativeRendering
+                        color: pill.modelData.focused || pill.modelData.urgent ? Theme.bg
                              : pill.modelData.visible ? Theme.fg : Theme.muted
                     }
                     MouseArea {
@@ -99,6 +105,11 @@ PanelWindow {
                     }
                 }
             }
+        }
+
+        RowLayout {
+            anchors.left: workspaces.right
+            anchors.verticalCenter: parent.verticalCenter
 
             // Focused app, by its .desktop Name ("Firefox", "Ghostty"); hidden
             // on an empty workspace.
@@ -109,6 +120,11 @@ PanelWindow {
                 text: {
                     const w = focusedWindow;
                     if (!w || !w.activated) return "";
+                    // Read the app list here so this re-evaluates when it
+                    // finishes loading: heuristicLookup() alone isn't reactive,
+                    // and a window focused before the scan (Ghostty at login)
+                    // kept showing its raw id "com.mitchellh.ghostty" forever.
+                    DesktopEntries.applications.values;
                     return DesktopEntries.heuristicLookup(w.appId)?.name || w.appId;
                 }
                 color: Theme.fg

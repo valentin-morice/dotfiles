@@ -18,6 +18,7 @@ Singleton {
     readonly property color bgAlt: p.bgAlt
     readonly property color bgSel: p.bgSel
     readonly property color bgHover: p.bgHover
+    readonly property color bgSection: p.bgSection   // waybar's workspace-block fill
     readonly property color fg: p.fg
     readonly property color fgSoft: p.fgSoft
     readonly property color muted: p.muted
@@ -32,10 +33,11 @@ Singleton {
     readonly property color borderSoft: p.borderSoft
     readonly property color borderMed: p.borderMed
 
-    // Popups use a proportional UI face; the bar and terminals stay mono.
-    // Adwaita Sans is GNOME's Inter derivative (ships with GTK), so no extra
-    // font package. Icons match waybar/rofi-card-theme.sh (Outlined w500).
-    readonly property string fontUi: "Adwaita Sans"
+    // Popups and bar use a proportional UI face; terminals stay mono.
+    // Inter (v4): Adwaita Sans is a fork of an older Inter, so same feel,
+    // upgraded. Inter Display is its cut for large text (the picker's field).
+    readonly property string fontUi: "Inter"
+    readonly property string fontDisplay: "Inter Display"
     readonly property string fontMono: "JetBrainsMono Nerd Font"
     readonly property string fontIcon: "Material Symbols Outlined"
 
@@ -61,6 +63,7 @@ Singleton {
             property string bgAlt: "#141414"
             property string bgSel: "#1c1c1c"
             property string bgHover: "#2e2e2e"
+            property string bgSection: "#202020"
             property string fg: "#ffffff"
             property string fgSoft: "#d4d4d4"
             property string muted: "#888888"

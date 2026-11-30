@@ -141,7 +141,10 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.round(parent.height * 0.22)
             width: root.cards ? root.cards * 132 + (root.cards - 1) * 12 + 2 * 20 : 640
-            height: layout.implicitHeight + 2 * 8
+            // One padding value for both the margins and this height, or the
+            // card mode's bigger padding overflows the bottom (it did).
+            readonly property int pad: root.cards ? 20 : 8
+            height: layout.implicitHeight + 2 * pad
             radius: Theme.radius + 2
             color: Theme.bg
             border.width: 1
@@ -152,7 +155,7 @@ PanelWindow {
             ColumnLayout {
                 id: layout
                 anchors.fill: parent
-                anchors.margins: root.cards ? 20 : 8
+                anchors.margins: card.pad
                 spacing: 0
 
                 // -mesg line ("Shut down the machine?").
@@ -260,7 +263,7 @@ PanelWindow {
                         id: field
                         Layout.fillWidth: true
                         verticalAlignment: TextInput.AlignVCenter
-                        font.family: Theme.fontUi
+                        font.family: Theme.fontDisplay   // Display cut at 18px
                         font.pointSize: 18 * 0.75
                         color: Theme.fg
                         selectionColor: Theme.accent
@@ -274,6 +277,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.opts.prompt ?? "Search"
                             px: 18
+                            font.family: Theme.fontDisplay
                             dim: true
                         }
 

@@ -3,6 +3,7 @@
   "bgAlt": "#141414",
   "bgSel": "#1c1c1c",
   "bgHover": "#2e2e2e",
+  "bgSection": "#202020",
   "fg": "#ffffff",
   "fgSoft": "#d4d4d4",
   "muted": "#888888",

@@ -186,5 +186,10 @@ if command -v bat >/dev/null; then
   export BAT_THEME='base16'
 fi
 
+# cmatrix in the theme accent: palettes set ANSI blue == THEME_accent, so -C blue
+# follows light/dark. (Its background is ANSI black, matched to the terminal
+# background in palettes/dark.sh.)
+alias cmatrix='cmatrix -C blue'
+
 # sentry
 fpath=("/home/valentin/.local/share/zsh/site-functions" $fpath)
