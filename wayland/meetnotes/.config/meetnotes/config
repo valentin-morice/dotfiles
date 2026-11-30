@@ -17,14 +17,31 @@ CALL_SOURCE="@DEFAULT_MONITOR@"    # what you hear   -> right channel ("Them")
 BITRATE="64k"
 
 # whisper.cpp model name (ggml-<name>.bin, fetched on first use into
-# ~/.local/share/meetnotes/models) and language: "auto" detects it per
-# channel from the first 30s. Set "fr"/"en" if a meeting is one language.
+# ~/.local/share/meetnotes/models) and language. "auto" detects it per channel
+# from the first 30s, which an echo-only or silent start can get wrong; every
+# meeting so far has been French, so it's pinned.
 WHISPER_MODEL="large-v3-turbo"
-WHISPER_LANG="auto"
-WHISPER_THREADS=8
+WHISPER_LANG="fr"
+# The 780M does the work; 4 CPU threads measured as fast as 8.
+WHISPER_THREADS=4
+# Beam size: 1 = greedy (~35% faster on a real meeting, no worse); 5 is
+# whisper.cpp's default beam search.
+WHISPER_BEAM=1
+# Fed to whisper before every 30s window. Written as punctuated prose in the
+# meeting's language (change it with WHISPER_LANG): whisper imitates its
+# style, so this is what keeps punctuation on. Names and jargon it mishears go
+# here too, but this repo is public: put those in config.local (untracked,
+# sourced below) as a full WHISPER_PROMPT override. Max ~200 tokens.
+WHISPER_PROMPT="Réunion de travail, transcrite avec ponctuation."
 
 # claude -p model + effort for the notes; empty = Claude Code's default
 # (which is Opus 5.5 here: --setting-sources "" skips settings.json).
 # Notes from a transcript are easy work, so Sonnet at medium effort.
 CLAUDE_MODEL="claude-sonnet-5-5"
 CLAUDE_EFFORT="medium"   # low | medium | high | xhigh | max
+
+# Private overrides (gitignored): work names/jargon for WHISPER_PROMPT, etc.
+if [ -r "$HOME/.config/meetnotes/config.local" ]; then
+    # shellcheck source=/dev/null
+    . "$HOME/.config/meetnotes/config.local"
+fi

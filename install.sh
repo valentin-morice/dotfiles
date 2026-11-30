@@ -94,8 +94,11 @@ REPO_PKGS=(
     # meetnotes (waybar meeting recorder): whisper.cpp + its Vulkan backend for
     # the 780M (ggml loads backends at runtime, so without ggml-vulkan it runs
     # silently on CPU). ffmpeg/jq/claude come from elsewhere; the whisper
-    # models are fetched by meeting-process on first use.
-    whisper-cpp ggml-vulkan
+    # models are fetched by meeting-process on first use. webrtc-audio-
+    # processing-1 (usually already there via PipeWire) is what
+    # ~/.config/meetnotes/aec/build links its echo canceller against; run that
+    # build once after install.
+    whisper-cpp ggml-vulkan webrtc-audio-processing-1
 )
 AUR_PKGS=(
     swaylock-effects                # screen locker with blur (sway session)

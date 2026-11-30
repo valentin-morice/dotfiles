@@ -7,7 +7,10 @@
 # Each step is skipped when its output already exists, so a failed run is
 # resumed, not redone. Delete transcript.md / notes.md to force that step.
 #
-#   1. split L (mic, "Me") / R (call, "Them") into 16 kHz mono wavs
+#   1. split L (mic, "Me") / R (call, "Them") into 16 kHz mono wavs. The mic
+#      side goes through meetnotes-aec (WebRTC AEC3, ~/.config/meetnotes/aec)
+#      with R as the reference: on laptop speakers the mic records the call
+#      again, and whisper would transcribe the other side a second time as Me.
 #   2. whisper.cpp on each channel, plus Silero VAD run SEPARATELY on it.
 #      Each channel is silent half the time and whisper invents text in
 #      silence ("Thank you." every 30s), so segments that don't overlap real
@@ -36,8 +39,10 @@ conf="$HOME/.config/meetnotes/config"
 # shellcheck source=/dev/null
 [ -r "$conf" ] && . "$conf"
 WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}"
-WHISPER_LANG="${WHISPER_LANG:-auto}"
-WHISPER_THREADS="${WHISPER_THREADS:-8}"
+WHISPER_LANG="${WHISPER_LANG:-fr}"
+WHISPER_THREADS="${WHISPER_THREADS:-4}"
+WHISPER_BEAM="${WHISPER_BEAM:-1}"
+WHISPER_PROMPT="${WHISPER_PROMPT-Réunion de travail, transcrite avec ponctuation.}"
 CLAUDE_MODEL="${CLAUDE_MODEL:-}"
 CLAUDE_EFFORT="${CLAUDE_EFFORT:-}"
 prompt_file="$HOME/.config/meetnotes/notes-prompt.md"
@@ -88,8 +93,7 @@ def stamp: (. / 1000 | floor) as $s
   | if $s >= 3600 then "\($s / 3600 | floor):\($s % 3600 / 60 | floor | pad):\($s % 60 | pad)"
     else "\($s / 60 | floor | pad):\($s % 60 | pad)" end;
 "# Transcript — \($title)\n",
-"_Me = microphone, Them = call audio. On laptop speakers (no headset) the",
-"mic also picks up the other side, so some Them lines repeat as Me._\n",
+"_Me = microphone\($menote), Them = call audio._\n",
 ( [segs($me; $mevad; "Me"), segs($them; $themvad; "Them")]
   | sort_by(.t)
   | reduce .[] as $s ([];
@@ -118,15 +122,43 @@ if [ ! -s "$dir/transcript.md" ]; then
     fetch "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin" "$vad" \
         || fail "couldn't download the VAD model"
 
-    for side in me them; do
-        ch=c0; [ "$side" = them ] && ch=c1
+    # Mic side: echo-cancelled against the call channel when meetnotes-aec is
+    # built (~8s for a 20-min meeting), else the raw mic plus a heads-up, since
+    # the transcript then repeats the other side as Me whenever there was no
+    # headset. Both wavs stay 16 kHz mono s16le, what whisper wants.
+    if command -v meetnotes-aec >/dev/null; then
+        ffmpeg -hide_banner -nostdin -loglevel error -i "$dir/audio.opus" \
+                -ar 16000 -ac 2 -f s16le - \
+            | meetnotes-aec \
+            | ffmpeg -hide_banner -nostdin -loglevel error -y \
+                -f s16le -ar 16000 -ac 1 -i - -c:a pcm_s16le "$tmp/me.wav" \
+            || fail "echo cancellation failed (meetnotes-aec)"
+        menote=", echo-cancelled"
+    else
+        notify -u low "meetnotes: echo cancellation not built" \
+            "Transcribing the raw mic. Build it: ~/.config/meetnotes/aec/build"
         ffmpeg -hide_banner -nostdin -loglevel error -y -i "$dir/audio.opus" \
-            -af "pan=mono|c0=$ch" -ar 16000 -c:a pcm_s16le "$tmp/$side.wav" \
+            -af "pan=mono|c0=c0" -ar 16000 -c:a pcm_s16le "$tmp/me.wav" \
             || fail "couldn't decode audio.opus"
+        menote=" (not echo-cancelled: without a headset some Them lines repeat as Me)"
+    fi
+    ffmpeg -hide_banner -nostdin -loglevel error -y -i "$dir/audio.opus" \
+        -af "pan=mono|c0=c1" -ar 16000 -c:a pcm_s16le "$tmp/them.wav" \
+        || fail "couldn't decode audio.opus"
+
+    # -bs/-bo 1 = greedy decoding: ~35% faster than whisper.cpp's beam search 5
+    # on a real meeting, no worse. The prompt is re-fed to every 30s window
+    # (--carry-initial-prompt): without it a window that starts unpunctuated
+    # locks the whole rest of the file into lowercase run-ons, and it carries
+    # the names/jargon whisper otherwise mishears (config.local).
+    wargs=(-m "$model" -l "$WHISPER_LANG" -t "$WHISPER_THREADS"
+           -bs "$WHISPER_BEAM" -bo "$WHISPER_BEAM" --suppress-nst -oj -np)
+    [ -n "$WHISPER_PROMPT" ] && wargs+=(--prompt "$WHISPER_PROMPT" --carry-initial-prompt)
+
+    for side in me them; do
         # -oj -of: JSON with per-segment millisecond offsets -> $tmp/$side.json
         # --suppress-nst: no "(music)"-style non-speech tokens.
-        whisper-cli -m "$model" -f "$tmp/$side.wav" -l "$WHISPER_LANG" \
-            -t "$WHISPER_THREADS" --suppress-nst -oj -of "$tmp/$side" -np \
+        whisper-cli "${wargs[@]}" -f "$tmp/$side.wav" -of "$tmp/$side" \
             || fail "whisper failed on the '$side' channel"
         # Speech regions in centiseconds ("start = 29.00, end = 221.00")
         # -> [{s,e}] in ms. -vp 200 pads each region so word edges count.
@@ -139,7 +171,7 @@ if [ ! -s "$dir/transcript.md" ]; then
 
     jq -rn --slurpfile me "$tmp/me.json" --slurpfile them "$tmp/them.json" \
         --slurpfile mevad "$tmp/me.vad.json" --slurpfile themvad "$tmp/them.vad.json" \
-        --arg title "$(basename "$dir")" "$merge" > "$tmp/transcript.md" \
+        --arg title "$(basename "$dir")" --arg menote "$menote" "$merge" > "$tmp/transcript.md" \
         || fail "couldn't merge the transcripts"
     grep -q '^\*\*\[' "$tmp/transcript.md" || fail "whisper heard no speech on either channel"
     mv "$tmp/transcript.md" "$dir/transcript.md"

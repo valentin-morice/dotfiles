@@ -7,9 +7,9 @@ The transcript has two speakers, labelled by audio channel:
   name them in the notes; otherwise say "they" or "the other side".
 
 Transcript quirks to correct for silently:
-- Without a headset, the microphone also picks up the call audio, so some
-  "Them" sentences reappear as "Me" a moment later, often garbled. Treat a
-  "Me" line that repeats a nearby "Them" line as an echo, not as Me speaking.
+- Without a headset, the microphone also picks up the call audio. Echo
+  cancellation removes most of it, but if a "Me" line repeats a nearby "Them"
+  line, treat it as an echo, not as Me speaking.
 - Speech recognition errors: fix obvious mis-hearings of names, products and
   jargon when context makes the intended word clear. Never invent content.
 - Write the notes in the language the meeting was held in. If it mixed

@@ -1,0 +1,22 @@
+#!/bin/bash
+# Build meetnotes-aec (aec.cc) and install it to ~/.local/bin/meetnotes-aec,
+# where meeting-process picks it up to strip the call's echo from the mic
+# channel before transcription. Without it meeting-process still works, on the
+# raw mic (and says so in a notification).
+#
+# Links the system webrtc-audio-processing-1 (pulled in by PipeWire; headers
+# ship with it on Arch). Re-run after a pacman upgrade of that package if
+# meetnotes-aec starts failing to load its library.
+# Requires: g++ (base-devel), pkgconf, webrtc-audio-processing-1.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+out="$HOME/.local/bin/meetnotes-aec"
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+# shellcheck disable=SC2046  # pkg-config output must word-split into flags
+g++ -O2 -std=c++17 -Wall -o "$tmp" "$here/aec.cc" \
+    $(pkg-config --cflags --libs webrtc-audio-processing-1)
+install -Dm755 "$tmp" "$out"
+echo "meetnotes-aec installed to $out"
