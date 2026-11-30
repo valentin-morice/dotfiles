@@ -140,6 +140,9 @@ PanelWindow {
                     // Title row: insets match the rows' content so the title, icons
                     // and toggle all share one left and one right edge.
                     RowLayout {
+                        id: titleRow
+                        // No title and no header (the Control Centre): no title row.
+                        visible: root.title !== "" || root.header !== null
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
                         Layout.minimumHeight: 40
@@ -165,7 +168,7 @@ PanelWindow {
                     // The list and its separator vanish together when there's nothing
                     // to show (radio off, nothing paired): the card is then just the
                     // title row and the footer, like macOS.
-                    Separator { visible: body.implicitHeight > 0 }
+                    Separator { visible: titleRow.visible && body.implicitHeight > 0 }
 
                     Flickable {
                         visible: body.implicitHeight > 0

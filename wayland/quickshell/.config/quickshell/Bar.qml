@@ -343,6 +343,14 @@ PanelWindow {
                 tooltip: `Battery: ${atCap ? 80 : Math.round(pct)}%${charging ? " (charging)" : ""}`
             }
 
+            // Control Centre (toggles, sliders, media), just before the clock.
+            BarButton {
+                icon: "tune"
+                tooltip: "Control Centre"
+                active: bar.openMenu === "controlcenter"
+                onClicked: bar.menuRequested("controlcenter")
+            }
+
             // Date + time; click opens the notification centre (like macOS).
             BarButton {
                 Layout.leftMargin: 4

@@ -29,16 +29,19 @@ ShellRoot {
     Osd { id: osd }
     NotificationToasts {}
     NotificationCenter { id: center }
+    ControlCenter { id: controlCenter; onOpenMenu: name => shell.toggleMenu(name) }
     Picker { id: picker }
     Launcher { id: launcher; picker: picker }
     Dmenu { id: dmenu; picker: picker }
 
-    readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center })
+    readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center,
+                                    controlcenter: controlCenter })
 
     // Which menu is open ("" = none); the bar highlights its item.
     readonly property string openMenu: bluetooth.open ? "bluetooth"
                                      : wifi.open ? "wifi"
-                                     : center.open ? "notifications" : ""
+                                     : center.open ? "notifications"
+                                     : controlCenter.open ? "controlcenter" : ""
 
     function toggleMenu(name) {
         const m = menus[name];

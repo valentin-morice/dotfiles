@@ -1,0 +1,250 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Bluetooth
+import Quickshell.Io
+import Quickshell.Networking
+import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
+
+// Control Centre (macOS style): the everyday toggles, sliders and the media
+// player in one card, opened from the bar's tune icon or
+// `qs ipc call menu toggle controlcenter`.
+//
+//   tiles    Wi-Fi · Bluetooth · VPN · Do Not Disturb · Night light · Power
+//            chip = toggle, tile = its detail menu / picker
+//   sliders  Display brightness · Sound (icon = mute)
+//   media    the playing (or last) MPRIS player: art, title, artist, controls
+//
+// State comes from the same sources as the bar (Networking, BlueZ, PipeWire,
+// Notifs, and the waybar-* scripts for VPN / night light / power profile).
+Popup {
+    id: root
+    title: ""
+    cardWidth: 380
+
+    // The shell wires these so tiles can open the detail menus.
+    signal openMenu(string name)
+
+    function sh(cmd) { Quickshell.execDetached(["sh", "-c", cmd]); }
+
+    // --- state --------------------------------------------------------------
+    readonly property var wifiDev: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+    readonly property var wifiNet: (wifiDev?.networks.values ?? []).find(n => n.connected) ?? null
+    readonly property BluetoothAdapter bt: Bluetooth.defaultAdapter
+    readonly property var btDev: (bt?.devices.values ?? []).find(d => d.connected) ?? null
+
+    ScriptState { id: vpn; exec: "$HOME/.local/bin/waybar-vpn"; signalNo: 12 }
+    ScriptState { id: night; exec: "$HOME/.local/bin/waybar-nightlight"; signalNo: 10 }
+    ScriptState { id: power; exec: "$HOME/.local/bin/waybar-powerprofile"; signalNo: 11 }
+    onShown: { vpn.run(); night.run(); power.run(); brightTimer.restart(); }
+
+    readonly property PwNode sink: Pipewire.defaultAudioSink
+    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+
+    // Brightness: sysfs, polled only while open (no change notifications).
+    property real brightness: 0
+    Process {
+        running: true
+        command: ["sh", "-c", "ls /sys/class/backlight | head -n1"]
+        stdout: StdioCollector { id: blDir }
+    }
+    FileView { id: blNow; path: blDir.text ? `/sys/class/backlight/${blDir.text.trim()}/brightness` : ""; blockLoading: true; printErrors: false }
+    FileView { id: blMax; path: blDir.text ? `/sys/class/backlight/${blDir.text.trim()}/max_brightness` : ""; blockLoading: true; printErrors: false }
+    Timer {
+        id: brightTimer
+        interval: 1000
+        repeat: true
+        running: root.open
+        triggeredOnStart: true
+        onTriggered: {
+            blNow.reload();
+            const max = parseInt(blMax.text());
+            if (max > 0) root.brightness = parseInt(blNow.text()) / max;
+        }
+    }
+
+    // playerctld (the media-key daemon) is itself an MPRIS "player" that only
+    // mirrors the real ones, and errors when nothing plays: skip it.
+    readonly property var players: Mpris.players.values.filter(p => !p.dbusName.includes("playerctld"))
+    readonly property MprisPlayer player: players.find(p => p.isPlaying) ?? players[0] ?? null
+
+    // --- tiles --------------------------------------------------------------
+    GridLayout {
+        Layout.fillWidth: true
+        Layout.margins: 6
+        columns: 2
+        rowSpacing: 8
+        columnSpacing: 8
+
+        CCTile {
+            icon: Networking.wifiEnabled ? "wifi" : "wifi_off"
+            title: "Wi-Fi"
+            on: Networking.wifiEnabled
+            status: !Networking.wifiEnabled ? "Off" : root.wifiNet ? root.wifiNet.name : "Not connected"
+            onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
+            onOpened: root.openMenu("wifi")
+        }
+        CCTile {
+            icon: !root.bt?.enabled ? "bluetooth_disabled" : root.btDev ? "bluetooth_connected" : "bluetooth"
+            title: "Bluetooth"
+            on: root.bt?.enabled ?? false
+            status: !root.bt?.enabled ? "Off" : root.btDev ? root.btDev.name : "On"
+            onToggled: if (root.bt) root.bt.enabled = !root.bt.enabled
+            onOpened: root.openMenu("bluetooth")
+        }
+        CCTile {
+            icon: "vpn_key"
+            title: "VPN"
+            on: vpn.cls === "connected"
+            busy: vpn.cls === "busy"
+            status: vpn.tooltip.replace(/^VPN:\s*/, "") || "Off"
+            onToggled: { root.sh("$HOME/.local/bin/vpn-toggle"); vpn.run(); }
+            onOpened: { root.open = false; root.sh("$HOME/.local/bin/rofi-vpn"); }
+        }
+        CCTile {
+            icon: Notifs.dnd ? "do_not_disturb_on" : "do_not_disturb_off"
+            title: "Do Not Disturb"
+            on: Notifs.dnd
+            status: Notifs.dnd ? "On" : "Off"
+            onToggled: Notifs.setDnd(!Notifs.dnd)
+            onOpened: Notifs.setDnd(!Notifs.dnd)
+        }
+        CCTile {
+            icon: "bedtime"
+            title: "Night light"
+            on: night.text !== ""
+            status: night.text !== "" ? "On" : "Off"
+            onToggled: { root.sh("$HOME/.local/bin/nightlight-toggle"); night.run(); }
+            onOpened: { root.sh("$HOME/.local/bin/nightlight-toggle"); night.run(); }
+        }
+        CCTile {
+            icon: power.cls === "performance" ? "bolt" : power.cls === "power-saver" ? "eco" : "contrast"
+            title: "Power"
+            on: power.cls !== "balanced" && power.cls !== ""
+            status: power.tooltip.replace(/^Power profile:\s*/, "") || "Balanced"
+            onToggled: { root.open = false; root.sh("$HOME/.local/bin/rofi-profile"); }
+            onOpened: { root.open = false; root.sh("$HOME/.local/bin/rofi-profile"); }
+        }
+    }
+
+    // --- sliders ------------------------------------------------------------
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.margins: 6
+        Layout.topMargin: 10
+        spacing: 6
+
+        Label { text: "Display"; color: Theme.muted; px: Theme.textSmall; font.weight: Font.DemiBold }
+        CCSlider {
+            icon: root.brightness >= 0.66 ? "brightness_high" : root.brightness >= 0.33 ? "brightness_medium" : "brightness_low"
+            value: root.brightness
+            // 5% floor, like brightness-notify: never a black panel.
+            onMoved: v => {
+                const pct = Math.max(5, Math.round(v * 100));
+                root.brightness = pct / 100;
+                Quickshell.execDetached(["brightnessctl", "-q", "set", pct + "%"]);
+            }
+        }
+
+        Label { Layout.topMargin: 6; text: "Sound"; color: Theme.muted; px: Theme.textSmall; font.weight: Font.DemiBold }
+        CCSlider {
+            readonly property real vol: root.sink?.audio?.volume ?? 0
+            readonly property bool muted: root.sink?.audio?.muted ?? false
+            icon: muted || vol === 0 ? "volume_off" : vol >= 0.66 ? "volume_up" : vol >= 0.33 ? "volume_down" : "volume_mute"
+            value: Math.min(1, vol)
+            dimmed: muted
+            onMoved: v => { if (root.sink?.audio) { root.sink.audio.muted = false; root.sink.audio.volume = v; } }
+            onIconClicked: if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+        }
+    }
+
+    // --- media --------------------------------------------------------------
+    Rectangle {
+        visible: root.player !== null
+        Layout.fillWidth: true
+        Layout.margins: 6
+        Layout.topMargin: 12
+        implicitHeight: 64
+        radius: Theme.radius
+        color: Theme.bgAlt
+        border.width: 1
+        border.color: Theme.borderSoft
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: 8
+            spacing: 10
+
+            Rectangle {
+                implicitWidth: 48
+                implicitHeight: 48
+                radius: Theme.radiusRow
+                color: Theme.bgSel
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    source: root.player?.trackArtUrl ?? ""
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(96, 96)
+                    asynchronous: true
+                    visible: status === Image.Ready
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    visible: !(root.player?.trackArtUrl)
+                    name: "music_note"
+                    size: 22
+                    color: Theme.muted
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Label {
+                    Layout.fillWidth: true
+                    text: root.player?.trackTitle || root.player?.identity || ""
+                    color: Theme.fg
+                    font.weight: Font.DemiBold
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: root.player?.trackArtist ?? ""
+                    color: Theme.muted
+                    px: Theme.textSmall
+                }
+            }
+
+            Repeater {
+                model: [
+                    { icon: "skip_previous", act: () => root.player?.previous(), ok: root.player?.canGoPrevious ?? false },
+                    { icon: root.player?.isPlaying ? "pause" : "play_arrow", act: () => root.player?.togglePlaying(), ok: root.player?.canTogglePlaying ?? false },
+                    { icon: "skip_next", act: () => root.player?.next(), ok: root.player?.canGoNext ?? false },
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    radius: 15
+                    color: btnMouse.containsMouse && modelData.ok ? Theme.bgHover : "transparent"
+                    opacity: modelData.ok ? 1 : 0.35
+                    Icon {
+                        anchors.centerIn: parent
+                        name: parent.modelData.icon
+                        size: 22
+                        color: Theme.fg
+                    }
+                    MouseArea {
+                        id: btnMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: if (parent.modelData.ok) parent.modelData.act()
+                    }
+                }
+            }
+        }
+    }
+}
