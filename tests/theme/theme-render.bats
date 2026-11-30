@@ -118,7 +118,9 @@ EOF
     # Enable the wallpaper branch, which backgrounds awww-daemon — a process
     # that outlives the render. Without `flock -o` the render would hand it the
     # inherited lock fd, and it would pin the lock for its (30s) lifetime.
-    export SWAYSOCK="$BATS_TEST_TMPDIR/fake.sock"
+    # The awww branch runs in any Wayland session (sway or Hyprland), keyed on
+    # WAYLAND_DISPLAY; CI has none, so fake it.
+    export WAYLAND_DISPLAY="wayland-test"
     cat > "$STUB/awww-daemon" <<EOF
 #!/usr/bin/env bash
 echo "\$\$" > "$BATS_TEST_TMPDIR/sleeper.pid"
