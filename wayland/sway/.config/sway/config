@@ -253,8 +253,10 @@ bindsym $mod+c exec ~/.local/bin/rofi-clip
 bindsym $mod+w exec ~/.local/bin/rofi-window
 bindsym $mod+p exec ~/.local/bin/rofi-profile
 
-# Wi-Fi, VPN and Bluetooth rofi menus — the same commands the waybar network/
-# vpn/bluetooth modules run on click. networkmanager_dmenu is the wifi picker
+# Wi-Fi, VPN and Bluetooth rofi menus, for the keyboard. The waybar network and
+# bluetooth clicks open the Quickshell menus instead (mouse-first, live-updating;
+# see wayland/quickshell) and fall back to these when quickshell.service is
+# down; the vpn click is still rofi-vpn. networkmanager_dmenu is the wifi picker
 # (config in ~/.config/networkmanager-dmenu); rofi-vpn picks a Proton VPN
 # country ($mod+Shift+n: the shifted network key); rofi-bluetooth lists devices
 # and pairs them with its own agent.

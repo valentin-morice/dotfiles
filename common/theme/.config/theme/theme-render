@@ -97,6 +97,9 @@ render gtk4.settings.ini.tmpl         "$HOME/.config/gtk-4.0/settings.ini"
 render delta.gitconfig.tmpl           "$HOME/.config/git/delta-theme.gitconfig"
 render nvim.palette.lua.tmpl          "$HOME/.config/nvim/lua/theme/palette.lua"
 render tmux.theme.conf.tmpl           "$HOME/.config/tmux/theme.conf"
+# Quickshell watches this file (Theme.qml FileView) and recolours live, so it
+# needs no reload hook below.
+render quickshell.palette.json.tmpl   "$HOME/.config/quickshell/palette.json"
 # qt6ct palette for Qt apps that opt in (qBittorrent). Order matters: the
 # colours first, then qt6ct.conf, whose replacement is what qt6ct's directory
 # watch picks up to reload running apps (see the templates).

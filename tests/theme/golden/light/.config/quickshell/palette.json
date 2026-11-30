@@ -1,0 +1,18 @@
+{
+  "bg": "#f4f6f8",
+  "bgAlt": "#e9eef2",
+  "bgSel": "#d4e2ee",
+  "bgHover": "#dde2e7",
+  "fg": "#1d2329",
+  "fgSoft": "#333b42",
+  "muted": "#6b7680",
+  "mutedDim": "#9aa4ad",
+  "accent": "#2f6fb3",
+  "accentText": "#f4f6f8",
+  "secondary": "#b5790a",
+  "urgent": "#c8332b",
+  "good": "#2f7d4f",
+  "border": "#d3dae0",
+  "borderSoft": "#c2cad1",
+  "borderMed": "#c2cad1"
+}

@@ -300,7 +300,8 @@
         "tooltip-format-linked": "Network: {ifname} (no IPv4)",
         "tooltip-format-ethernet": "Network: {ifname}",
         "tooltip-format-disconnected": "Network: Disconnected",
-        "on-click": "networkmanager_dmenu"
+        // Quickshell menu; falls back to the rofi picker if quickshell.service is down.
+        "on-click": "qs ipc call menu toggle wifi 2>/dev/null || networkmanager_dmenu"
     },
 
     "bluetooth": {
@@ -314,7 +315,8 @@
         "tooltip-format-connected": "Bluetooth: {device_alias}",
         "tooltip-format-off": "Bluetooth: Off",
         "tooltip-format-disabled": "Bluetooth: Off",
-        "on-click": "$HOME/.local/bin/rofi-bluetooth"
+        // Quickshell menu; falls back to rofi-bluetooth if quickshell.service is down.
+        "on-click": "qs ipc call menu toggle bluetooth 2>/dev/null || $HOME/.local/bin/rofi-bluetooth"
     },
 
     "battery": {

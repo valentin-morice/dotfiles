@@ -1,0 +1,160 @@
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+
+// A dropdown card under the bar's right end, on the focused output.
+//
+// The window covers the whole output (like rofi's fullscreen window) so that a
+// click anywhere outside the card closes it and Esc works: sway has no
+// "focus grab" protocol, so a full-output overlay is the portable way. The dim
+// matches rofi's 0.35 so the two menu styles read the same while both exist.
+//
+// Layout (macOS Control Center menu): title + toggle, hairline, the list,
+// hairline, "… Settings…" footer.
+//
+// Usage: Popup { title: "Bluetooth"; header: Toggle {…}; footerText: "…";
+//                onFooterClicked: …; <rows> }
+PanelWindow {
+    id: root
+
+    property bool open: false
+    property string title
+    property int cardWidth: 320
+    readonly property int pad: 6          // card inner padding; height math uses it too
+    property Item header: null            // right-aligned item in the title row
+    property string footerText: ""        // "Bluetooth Settings…" ("" = none)
+    default property alias content: body.data
+
+    signal shown()
+    signal hidden()
+    signal footerClicked()
+
+    onOpenChanged: open ? shown() : hidden()
+
+    visible: open
+    screen: Compositor.focusedScreen
+    color: "transparent"
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "qs-menu"
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.35)
+        TapHandler { onTapped: root.open = false }
+    }
+
+    FocusScope {
+        anchors.fill: parent
+        focus: true
+        Keys.onEscapePressed: root.open = false
+
+        // Soft drop shadow drawn inside our own surface (a plain shadow, not
+        // a backdrop blur, so mainline sway is fine with it).
+        MultiEffect {
+            source: card
+            anchors.fill: card
+            shadowEnabled: true
+            shadowColor: "#000000"
+            shadowOpacity: 0.45
+            shadowBlur: 1.0
+            shadowVerticalOffset: 6
+            blurMax: 32
+        }
+
+        Rectangle {
+            id: card
+            // 32px visible bar + 8px gap; 8px in from the right edge.
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.topMargin: 40
+            anchors.rightMargin: 8
+            width: root.cardWidth
+            height: Math.min(layout.implicitHeight + 2 * root.pad, parent.height - 56)
+            radius: Theme.radius
+            color: Theme.bg
+            border.width: 1
+            border.color: Theme.borderSoft
+
+            // Swallow clicks on the card so they don't reach the backdrop.
+            TapHandler {}
+
+            ColumnLayout {
+                id: layout
+                anchors.fill: parent
+                anchors.margins: root.pad
+                spacing: 0
+
+                // Title row: insets match the rows' content so the title, icons
+                // and toggle all share one left and one right edge.
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Label {
+                        text: root.title
+                        color: Theme.fg
+                        font.pixelSize: Theme.textBody
+                        font.weight: Font.Bold
+                        Layout.fillWidth: true
+                    }
+                    Item {
+                        id: headerSlot
+                        implicitWidth: root.header?.implicitWidth ?? 0
+                        implicitHeight: root.header?.implicitHeight ?? 0
+                        children: root.header ? [root.header] : []
+                    }
+                }
+
+                // The list and its separator vanish together when there's nothing
+                // to show (radio off, nothing paired): the card is then just the
+                // title row and the footer, like macOS.
+                Separator { visible: body.implicitHeight > 0 }
+
+                Flickable {
+                    visible: body.implicitHeight > 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: body.implicitHeight
+                    contentHeight: body.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    ColumnLayout {
+                        id: body
+                        width: parent.width
+                        spacing: 0
+                    }
+                }
+
+                Separator { visible: root.footerText !== "" }
+
+                Rectangle {
+                    visible: root.footerText !== ""
+                    Layout.fillWidth: true
+                    implicitHeight: 32
+                    radius: Theme.radiusRow
+                    color: footHover.hovered ? Theme.bgSel : "transparent"
+                    HoverHandler { id: footHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        onTapped: {
+                            root.open = false;
+                            root.footerClicked();
+                        }
+                    }
+                    Label {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        text: root.footerText
+                        color: Theme.fgSoft
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,23 @@
+[Unit]
+Description=Quickshell (Bluetooth / Wi-Fi menus; config in ~/.config/quickshell)
+Documentation=https://quickshell.org/docs/
+# Same lifecycle as waybar.service: up with the sway session, down with it.
+PartOf=graphical-session.target
+After=graphical-session.target
+# Five crashes inside a minute is a broken config or a Qt mismatch (the Arch
+# package must be rebuilt for every Qt bump), not a sporadic crash; stop and
+# leave the failure visible. The waybar clicks fall back to the rofi menus
+# meanwhile. Recover with: systemctl --user reset-failed quickshell
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# --no-duplicate: a stray manual `qs` already owns the config, so don't start a
+# second copy that would fight it for the IPC socket.
+ExecStart=/usr/bin/qs --no-duplicate
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=sway-session.target

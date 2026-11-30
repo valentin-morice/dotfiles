@@ -59,6 +59,10 @@ REPO_PKGS=(
     # runs. bluetui is no longer bound to anything; kept as a full BT TUI for the
     # rare job the menu doesn't cover.
     networkmanager bluetui
+    # Quickshell: the Wi-Fi / Bluetooth menus on the waybar clicks (config in
+    # wayland/quickshell, run by quickshell.service). The rofi menus stay as the
+    # keyboard binds and the fallback when the shell is down.
+    quickshell
     # Desktop
     ghostty dunst fastfetch
     # shell / CLI
@@ -235,7 +239,7 @@ if command -v systemctl >/dev/null; then
     # Enable the session units that are WantedBy=sway-session.target (no sudo).
     # imap.service is deliberately NOT enabled here — it would restart-loop on the
     # placeholder credentials (enable it after filling in imap.env; see below).
-    for unit in batsignal.service thunar.service; do
+    for unit in batsignal.service thunar.service quickshell.service; do
         systemctl --user enable "$unit" >/dev/null 2>&1 \
             && ok "enabled $unit" \
             || warn "could not enable $unit yet (its package may not be installed — re-run install.sh)"

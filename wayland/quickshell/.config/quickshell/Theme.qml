@@ -1,0 +1,77 @@
+pragma Singleton
+
+// Live palette. theme-render writes palette.json (templates/quickshell.palette.json.tmpl)
+// next to this file on every theme switch; FileView watches it and every colour
+// binding in the shell updates in place — no reload, no restart.
+//
+// The defaults below are the dark palette, so the shell still renders if
+// palette.json hasn't been generated yet (fresh clone before theme-render runs).
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Singleton {
+    id: root
+
+    readonly property color bg: p.bg
+    readonly property color bgAlt: p.bgAlt
+    readonly property color bgSel: p.bgSel
+    readonly property color bgHover: p.bgHover
+    readonly property color fg: p.fg
+    readonly property color fgSoft: p.fgSoft
+    readonly property color muted: p.muted
+    readonly property color mutedDim: p.mutedDim
+    readonly property color accent: p.accent
+    readonly property color accentText: p.accentText
+    readonly property color secondary: p.secondary
+    readonly property color urgent: p.urgent
+    readonly property color good: p.good
+    readonly property color border: p.border
+    readonly property color borderSoft: p.borderSoft
+    readonly property color borderMed: p.borderMed
+
+    // Popups use a proportional UI face; the bar and terminals stay mono.
+    // Adwaita Sans is GNOME's Inter derivative (ships with GTK), so no extra
+    // font package. Icons match waybar/rofi-card-theme.sh (Outlined w500).
+    readonly property string fontUi: "Adwaita Sans"
+    readonly property string fontMono: "JetBrainsMono Nerd Font"
+    readonly property string fontIcon: "Material Symbols Outlined"
+
+    // Type scale (px). One step between each, nothing in between.
+    readonly property int textTitle: 15
+    readonly property int textBody: 13
+    readonly property int textSmall: 12
+    readonly property int textSection: 11
+
+    readonly property int radius: 12       // card
+    readonly property int radiusRow: 8     // rows, fields, buttons
+
+    FileView {
+        path: Quickshell.shellPath("palette.json")
+        watchChanges: true
+        // theme-render replaces the file atomically (mv over it), which shows up
+        // as a change on the watched path; re-read it.
+        onFileChanged: reload()
+
+        JsonAdapter {
+            id: p
+            property string bg: "#0d0d0d"
+            property string bgAlt: "#141414"
+            property string bgSel: "#1c1c1c"
+            property string bgHover: "#2e2e2e"
+            property string fg: "#ffffff"
+            property string fgSoft: "#d4d4d4"
+            property string muted: "#888888"
+            property string mutedDim: "#6e6e6e"
+            property string accent: "#5294e2"
+            property string accentText: "#0d0d0d"
+            property string secondary: "#e0a552"
+            property string urgent: "#ff5555"
+            property string good: "#6cc08b"
+            property string border: "#1f1f1f"
+            property string borderSoft: "#333333"
+            property string borderMed: "#444444"
+        }
+    }
+}
