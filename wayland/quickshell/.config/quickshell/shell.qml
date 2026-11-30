@@ -30,6 +30,7 @@ ShellRoot {
     NotificationToasts {}
     NotificationCenter { id: center }
     ControlCenter { id: controlCenter; onOpenMenu: name => shell.toggleMenu(name) }
+    Overview { id: overview }
     Picker { id: picker }
     Launcher { id: launcher; picker: picker }
     Dmenu { id: dmenu; picker: picker }
@@ -109,5 +110,11 @@ ShellRoot {
         function run(prompt: string, rows: string, answer: string, flags: string): void {
             dmenu.run(prompt, rows, answer, flags);
         }
+    }
+
+    // Mission Control (Hyprland only): 3-finger swipe up / $mod+o.
+    IpcHandler {
+        target: "overview"
+        function toggle(): void { overview.toggle() }
     }
 }
