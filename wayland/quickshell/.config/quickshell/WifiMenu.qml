@@ -13,9 +13,10 @@ import Quickshell.Networking
 //   Wi-Fi Settings…                         ← nmtui in a floating terminal
 //
 // The list rescans and re-sorts in place while open (no fixed rescan_delay).
-// Click: saved/open network → connect; secured new network → inline password
-// field; a failed connect (wrong/missing password) reopens that field. Hover
-// the connected network to disconnect, a saved one to forget it.
+// Click: saved/open network → connect; secured new network → the password
+// dialog (PasswordDialog.qml), which also opens when a saved network's
+// password stops working. Hover the connected network to disconnect, a saved
+// one to forget it.
 Popup {
     id: root
     title: "Wi-Fi"
@@ -36,8 +37,8 @@ Popup {
     readonly property var knownNets: networks.filter(n => n.known || n.connected)
     readonly property var otherNets: networks.filter(n => !n.known && !n.connected)
 
-    property string askingFor: ""       // SSID whose password field is open
-    property string failedFor: ""       // SSID whose last attempt failed
+    // The shell's single password dialog (set in shell.qml).
+    property PasswordDialog passwordDialog
 
     function strength(n) {
         const s = n.signalStrength > 1 ? n.signalStrength / 100 : n.signalStrength;
@@ -49,23 +50,21 @@ Popup {
         return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe;
     }
 
-    // Rows are one line: the chip shows connected (fill) and in-flight (pulse),
-    // the right edge shows a lock for a password-protected network, or a red
-    // warning after a failed attempt.
-    function trailingIcon(n) {
-        if (root.failedFor === n.name) return "error";
-        return secured(n) && !n.known ? "lock" : "";
-    }
+    // The saved network the user just clicked. Only ITS failure may open the
+    // password dialog: NetworkManager also auto-connects to saved networks in
+    // the background, and those failures must never pop a dialog unprompted.
+    property WifiNetwork clicked: null
 
     function activate(n) {
         if (n.connected || n.state === ConnectionState.Connecting) return;
-        failedFor = "";
-        if (n.known || !secured(n)) { askingFor = ""; n.connect(); }
-        else askingFor = (askingFor === n.name) ? "" : n.name;
+        if (n.known || !secured(n)) { clicked = n; n.connect(); return; }
+        // New protected network: hand over to the dialog, like macOS.
+        root.open = false;
+        passwordDialog.ask(n);
     }
 
     onShown: if (wifi) wifi.scannerEnabled = true
-    onHidden: { if (wifi) wifi.scannerEnabled = false; askingFor = ""; otherSection.expanded = false; }
+    onHidden: { if (wifi) wifi.scannerEnabled = false; otherSection.expanded = false; }
 
     header: Toggle {
         checked: Networking.wifiEnabled
@@ -112,85 +111,40 @@ Popup {
     Component {
         id: networkEntry
 
-        ColumnLayout {
+        MenuRow {
             id: entry
             required property WifiNetwork modelData
-            readonly property bool asking: root.askingFor === modelData.name
-            Layout.fillWidth: true
-            spacing: 6
 
+            // A saved network you clicked whose password no longer works
+            // (changed on the router): close the menu and ask for the new one.
+            // The dialog handles failures of its own Join attempts itself.
             Connections {
                 target: entry.modelData
                 function onConnectionFailed(reason) {
-                    root.failedFor = entry.modelData.name;
-                    // Missing or rejected secrets: ask again instead of failing silently.
-                    if (root.secured(entry.modelData)) root.askingFor = entry.modelData.name;
+                    const n = entry.modelData;
+                    if (root.clicked !== n) return;
+                    root.clicked = null;
+                    if (n.known && root.secured(n) && reason === ConnectionFailReason.NoSecrets
+                        && !root.passwordDialog.open) {
+                        root.open = false;
+                        root.passwordDialog.ask(n, "The saved password didn't work.");
+                    }
                 }
                 function onConnectedChanged() {
-                    if (entry.modelData.connected && root.failedFor === entry.modelData.name)
-                        root.failedFor = "";
+                    if (entry.modelData.connected && root.clicked === entry.modelData)
+                        root.clicked = null;
                 }
             }
 
-            MenuRow {
-                icon: root.strength(entry.modelData)
-                title: entry.modelData.name
-                active: entry.modelData.connected
-                busy: entry.modelData.state === ConnectionState.Connecting
-                      || entry.modelData.state === ConnectionState.Disconnecting
-                actionIcon: entry.modelData.connected ? "link_off"
-                          : entry.modelData.known ? "delete" : ""
-                trailingIcon: root.trailingIcon(entry.modelData)
-                trailingColor: root.failedFor === entry.modelData.name ? Theme.urgent : Theme.mutedDim
-                onClicked: root.activate(entry.modelData)
-                onActionClicked: entry.modelData.connected ? entry.modelData.disconnect()
-                                                           : entry.modelData.forget()
-            }
-
-            Rectangle {
-                visible: entry.asking
-                Layout.fillWidth: true
-                implicitHeight: 34
-                Layout.leftMargin: 48     // under the network name: 10 inset + 28 chip + 10 gap
-                Layout.rightMargin: 8
-                Layout.bottomMargin: 6
-                radius: Theme.radiusRow
-                color: Theme.bgAlt
-                border.width: 1
-                border.color: psk.activeFocus ? Theme.accent : Theme.borderSoft
-
-                TextInput {
-                    id: psk
-                    anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    verticalAlignment: TextInput.AlignVCenter
-                    echoMode: TextInput.Password
-                    font.family: Theme.fontUi
-                    font.pixelSize: Theme.textBody
-                    color: Theme.fg
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.accentText
-                    clip: true
-
-                    onVisibleChanged: if (visible) { text = ""; forceActiveFocus(); }
-                    onAccepted: {
-                        if (text.length === 0) return;
-                        root.failedFor = "";
-                        root.askingFor = "";
-                        entry.modelData.connectWithPsk(text);
-                        text = "";
-                    }
-                    Keys.onEscapePressed: event => { root.askingFor = ""; event.accepted = true; }
-
-                    Label {
-                        visible: psk.text.length === 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Password, then Enter"
-                        dim: true
-                    }
-                }
-            }
+            icon: root.strength(modelData)
+            title: modelData.name
+            active: modelData.connected
+            busy: modelData.state === ConnectionState.Connecting
+                  || modelData.state === ConnectionState.Disconnecting
+            trailingIcon: root.secured(modelData) && !modelData.known ? "lock" : ""
+            actionIcon: modelData.connected ? "link_off" : modelData.known ? "delete" : ""
+            onClicked: root.activate(modelData)
+            onActionClicked: modelData.connected ? modelData.disconnect() : modelData.forget()
         }
     }
 }

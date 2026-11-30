@@ -4,7 +4,8 @@
 //   qs ipc call menu toggle bluetooth
 //   qs ipc call menu toggle wifi
 //
-// Only one menu is open at a time; opening one closes the other.
+// Only one menu is open at a time; opening one closes the other. The Wi-Fi
+// password dialog is its own window (PasswordDialog.qml), opened by the menu.
 
 import QtQuick
 import Quickshell
@@ -14,7 +15,8 @@ ShellRoot {
     id: shell
 
     BluetoothMenu { id: bluetooth }
-    WifiMenu { id: wifi }
+    WifiMenu { id: wifi; passwordDialog: wifiPassword }
+    PasswordDialog { id: wifiPassword }
 
     readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi })
 
