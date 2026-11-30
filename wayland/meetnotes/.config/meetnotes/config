@@ -39,6 +39,10 @@ WHISPER_PROMPT="Réunion de travail, transcrite avec ponctuation."
 # Notes from a transcript are easy work, so Sonnet at medium effort.
 CLAUDE_MODEL="claude-sonnet-5-5"
 CLAUDE_EFFORT="medium"   # low | medium | high | xhigh | max
+# Who's who and what's what, appended to the notes prompt so speakers and task
+# owners get named instead of guessed ("Me + others"). Put it in config.local:
+# it's names of real people and clients.
+NOTES_CONTEXT=""
 
 # Private overrides (gitignored): work names/jargon for WHISPER_PROMPT, etc.
 if [ -r "$HOME/.config/meetnotes/config.local" ]; then

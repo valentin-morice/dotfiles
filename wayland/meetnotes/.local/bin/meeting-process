@@ -50,6 +50,7 @@ WHISPER_BEAM="${WHISPER_BEAM:-1}"
 WHISPER_PROMPT="${WHISPER_PROMPT-Réunion de travail, transcrite avec ponctuation.}"
 CLAUDE_MODEL="${CLAUDE_MODEL:-}"
 CLAUDE_EFFORT="${CLAUDE_EFFORT:-}"
+NOTES_CONTEXT="${NOTES_CONTEXT:-}"
 prompt_file="$HOME/.config/meetnotes/notes-prompt.md"
 
 # systemd's user PATH may not include ~/.local/bin (claude lives there).
@@ -81,26 +82,23 @@ flock 8
 
 # --- 1-3. transcript ----------------------------------------------------------
 # Merge by start time; consecutive segments from the same speaker become one
-# paragraph stamped with its first segment's time, until a 30s+ pause. Drops empty text and the
-# whole-segment non-speech tags whisper emits ([BLANK_AUDIO], (music), ...).
-# A segment survives only if >= 30% of its span is VAD speech (a backstop now
-# that whisper only hears speech: hallucinated filler in silence overlaps ~0,
-# a real short "yes" fully), and only if it has a letter ("..." does not).
+# paragraph stamped with its first segment's time, until a 30s+ pause. Drops
+# segments without a letter ("...") and the whole-segment non-speech tags
+# whisper emits ([BLANK_AUDIO], (music), ...). No VAD-overlap filter any more:
+# whisper only hears speech now, and that filter (>= 30% of a segment's span
+# must be speech) dropped real lines whose span straddled a long pause.
 read -r -d '' merge <<'JQ' || true
-def speech($a; $b; $v):
-  [ $v[] | ([.e, $b] | min) - ([.s, $a] | max) | select(. > 0) ] | add // 0;
-def segs($f; $v; $who):
+def segs($f; $who):
   ($f[0].transcription // [])[]
   | {t: .offsets.from, end: .offsets.to, who: $who, text: (.text | gsub("^\\s+|\\s+$"; ""))}
-  | select((.text | test("\\p{L}")) and (.text | test("^[\\[(].*[\\])]$") | not))
-  | select(speech(.t; .end; $v[0]) >= 0.3 * ([.end - .t, 1] | max));
+  | select((.text | test("\\p{L}")) and (.text | test("^[\\[(].*[\\])]$") | not));
 def pad: tostring | if length < 2 then "0" + . else . end;
 def stamp: (. / 1000 | floor) as $s
   | if $s >= 3600 then "\($s / 3600 | floor):\($s % 3600 / 60 | floor | pad):\($s % 60 | pad)"
     else "\($s / 60 | floor | pad):\($s % 60 | pad)" end;
 "# Transcript — \($title)\n",
 "_Me = microphone\($menote), Them = call audio._\n",
-( [segs($me; $mevad; "Me"), segs($them; $themvad; "Them")]
+( [segs($me; "Me"), segs($them; "Them")]
   | sort_by(.t)
   | reduce .[] as $s ([];
       if length > 0 and .[-1].who == $s.who and $s.t - .[-1].end < 30000
@@ -154,11 +152,17 @@ if [ ! -s "$dir/transcript.md" ]; then
 
     # Pack each channel's speech into chunks. VAD regions (centiseconds,
     # "start = 29.00, end = 221.00", padded 200 ms so word edges survive) ->
-    # [{s,e}] ms -> overlaps merged -> greedily grouped into chunks of at most
-    # $chunk_ms of speech (a longer single region gets a chunk of its own).
-    # Each region in a chunk records p (its offset inside the chunk wav), o (its
-    # offset in the channel) and d (its length): the map back to real time.
-    chunk_ms=120000
+    # [{s,e}] ms -> overlaps merged -> greedily grouped into chunks of about
+    # $chunk_ms (a longer single region gets a chunk of its own).
+    # Where the real pause before a region was >= $mingap_ms, $gap_ms of
+    # silence goes back in front of it: with regions butted together whisper
+    # made one segment of speech minutes apart (1 in 8 segments spanned a 3s+
+    # pause, so the other side's reply in between sorted after it); 2s of
+    # silence makes it end the segment there (down to ~1 in 50).
+    # Each region records g (silence inserted before it), p (its offset inside
+    # the chunk wav), o (its offset in the channel) and d (its length): the
+    # map back to real time.
+    chunk_ms=120000 gap_ms=2000 mingap_ms=1500
     wargs=()
     for side in me them; do
         whisper-vad-speech-segments -vm "$vad" -f "$tmp/$side.wav" -vp 200 -np 2>/dev/null \
@@ -166,28 +170,33 @@ if [ ! -s "$dir/transcript.md" ]; then
             | jq -Rn '[inputs | split(" ") | map(tonumber * 10) | {s: .[0], e: .[1]}]' \
             > "$tmp/$side.vad.json" \
             || fail "VAD failed on the '$side' channel"
-        jq --argjson max "$chunk_ms" '
+        jq --argjson max "$chunk_ms" --argjson gap "$gap_ms" --argjson mingap "$mingap_ms" '
             sort_by(.s)
             | reduce .[] as $r ([];
                 if length > 0 and $r.s <= .[-1].e
                 then .[-1].e = ([.[-1].e, $r.e] | max) else . + [$r] end)
             | reduce .[] as $r ([]; ($r.e - $r.s) as $d
                 | if length > 0 and .[-1].len + $d <= $max
-                  then .[-1].regs += [{p: .[-1].len, o: $r.s, d: $d}] | .[-1].len += $d
-                  else . + [{regs: [{p: 0, o: $r.s, d: $d}], len: $d}] end)' \
+                  then (if $r.s - .[-1].last >= $mingap then $gap else 0 end) as $g
+                    | .[-1].regs += [{g: $g, p: (.[-1].len + $g), o: $r.s, d: $d}]
+                    | .[-1].len += $g + $d | .[-1].last = $r.e
+                  else . + [{regs: [{g: 0, p: 0, o: $r.s, d: $d}], len: $d, last: $r.e}] end)
+            | map(del(.last))' \
             "$tmp/$side.vad.json" > "$tmp/$side.chunks.json" \
             || fail "couldn't plan the '$side' chunks"
         n=$(jq length "$tmp/$side.chunks.json")
         for ((k = 0; k < n; k++)); do
-            # atrim each region, concat them: sample-exact, unlike aselect.
+            # atrim each region (sample-exact, unlike aselect), anullsrc for
+            # the inserted silences, concat them all in order.
             graph=$(jq -r --argjson k "$k" '.[$k].regs as $r
-                | ([$r | to_entries[]
-                    | "[0:a]atrim=start=\(.value.o / 1000):end=\((.value.o + .value.d) / 1000),asetpts=PTS-STARTPTS[a\(.key)];"]
+                | ([$r | to_entries[] | .key as $i | .value
+                    | (if .g > 0 then "anullsrc=r=16000:cl=mono,atrim=duration=\(.g / 1000)[g\($i)];" else "" end)
+                      + "[0:a]atrim=start=\(.o / 1000):end=\((.o + .d) / 1000),asetpts=PTS-STARTPTS[a\($i)];"]
                    | join(""))
-                  + ([range($r | length) | "[a\(.)]"] | join(""))
-                  + "concat=n=\($r | length):v=0:a=1[o]"' "$tmp/$side.chunks.json")
+                  + ([$r | to_entries[] | (if .value.g > 0 then "[g\(.key)]" else "" end) + "[a\(.key)]"] | join(""))
+                  + "concat=n=\([$r[] | if .g > 0 then 2 else 1 end] | add):v=0:a=1[o]"' "$tmp/$side.chunks.json")
             ffmpeg -hide_banner -nostdin -loglevel error -y -i "$tmp/$side.wav" \
-                -filter_complex "$graph" -map "[o]" -c:a pcm_s16le "$tmp/$side.$k.wav" \
+                -filter_complex "$graph" -map "[o]" -c:a pcm_s16le -ar 16000 -ac 1 "$tmp/$side.$k.wav" \
                 || fail "couldn't cut the '$side' chunks"
             # -oj -of: JSON with per-segment millisecond offsets -> $side.$k.json
             wargs+=(-f "$tmp/$side.$k.wav" -of "$tmp/$side.$k")
@@ -208,25 +217,25 @@ if [ ! -s "$dir/transcript.md" ]; then
             || fail "whisper failed"
     fi
 
-    # Chunk offsets -> channel offsets: a time t inside chunk k falls in the
-    # last region starting at or before it, at o + (t - p), clamped to the
-    # region's end. Back in whisper's own {transcription: [...]} shape.
+    # Chunk offsets -> channel offsets. Inside a region, t maps to o + (t - p).
+    # In an inserted silence, a segment START snaps forward to the next
+    # region's start and an END snaps back to the previous region's end.
+    # Back in whisper's own {transcription: [...]} shape.
     for side in me them; do
         n=$(jq length "$tmp/$side.chunks.json")
         for ((k = 0; k < n; k++)); do cat "$tmp/$side.$k.json"; done \
             | jq -s --slurpfile ch "$tmp/$side.chunks.json" '
-                def remap($regs): . as $t
-                  | ([$regs[] | select(.p <= $t)] | last) as $r
-                  | $r.o + ([$t - $r.p, $r.d] | min);
+                def at($r): . as $t | $r.o + ([$t - $r.p, 0] | max | [., $r.d] | min);
+                def from($regs): . as $t | at([$regs[] | select(.p - .g <= $t)] | last);
+                def to($regs): . as $t | at([$regs[] | select(.p <= $t)] | last // $regs[0]);
                 {transcription: [to_entries[] | $ch[0][.key].regs as $regs
                   | .value.transcription[]
-                  | .offsets.from |= remap($regs) | .offsets.to |= remap($regs)]}' \
+                  | .offsets.from |= from($regs) | .offsets.to |= to($regs)]}' \
             > "$tmp/$side.json" \
             || fail "couldn't remap the '$side' timestamps"
     done
 
     jq -rn --slurpfile me "$tmp/me.json" --slurpfile them "$tmp/them.json" \
-        --slurpfile mevad "$tmp/me.vad.json" --slurpfile themvad "$tmp/them.vad.json" \
         --arg title "$(basename "$dir")" --arg menote "$menote" "$merge" > "$tmp/transcript.md" \
         || fail "couldn't merge the transcripts"
     grep -q '^\*\*\[' "$tmp/transcript.md" || fail "whisper heard no speech on either channel"
@@ -241,9 +250,12 @@ if [ ! -s "$dir/notes.md" ]; then
     [ -n "$CLAUDE_MODEL" ] && args+=(--model "$CLAUDE_MODEL")
     [ -n "$CLAUDE_EFFORT" ] && args+=(--effort "$CLAUDE_EFFORT")
     # Run from the scratch dir so no project CLAUDE.md gets picked up. The
-    # folder name (date + start time) rides along so the notes can state it.
-    ( cd "$tmp" && timeout 600 claude "${args[@]}" \
-        "$(cat "$prompt_file")"$'\n\n'"Meeting started: $(basename "$dir")" \
+    # folder name (date + start time) rides along so the notes can state it,
+    # and NOTES_CONTEXT (config.local: who's who, project names) so it can
+    # name speakers and owners instead of guessing from the transcript.
+    prompt=$(cat "$prompt_file")$'\n\n'"Meeting started: $(basename "$dir")"
+    [ -n "$NOTES_CONTEXT" ] && prompt+=$'\n\n'"Background on the people and projects I usually meet about. Use it to identify speakers, owners and terms; it is not part of this meeting, so never take content from it:"$'\n'"$NOTES_CONTEXT"
+    ( cd "$tmp" && timeout 600 claude "${args[@]}" "$prompt" \
         < "$dir/transcript.md" ) > "$tmp/notes.md" \
         || fail "claude -p failed"
     grep -q '^# ' "$tmp/notes.md" || fail "claude returned no '# Title' line"
