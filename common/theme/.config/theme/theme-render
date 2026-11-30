@@ -185,7 +185,12 @@ if [ "$reload" -eq 1 ]; then
     # (dunst 1.13+) so visible notifications and the 20-entry history survive a
     # theme switch (a restart wiped them). Fall back to a restart if dunst isn't
     # up / lacks dunstctl.
-    if ! { command -v dunstctl >/dev/null && dunstctl reload 2>/dev/null; }; then
+    # Quickshell is the notification server now (it recolours from palette.json
+    # on its own); dunst only runs as the fallback while Quickshell is down, so
+    # touch it only if it's actually running — respawning it here would grab
+    # the bus name Quickshell is about to take back.
+    if pgrep -x dunst >/dev/null 2>&1 \
+        && ! { command -v dunstctl >/dev/null && dunstctl reload 2>/dev/null; }; then
         killall dunst 2>/dev/null || true
         # Wait for the old instance to release the org.freedesktop.Notifications
         # bus name before respawning; otherwise the new dunst can lose the race

@@ -54,8 +54,11 @@ Rectangle {
         id: hover
         cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
-    TapHandler {
+    // MouseArea (not TapHandler): accepts the press, so a button inside a
+    // clickable card doesn't also trigger the card.
+    MouseArea {
+        anchors.fill: parent
         enabled: root.enabled
-        onTapped: root.clicked()
+        onClicked: root.clicked()
     }
 }

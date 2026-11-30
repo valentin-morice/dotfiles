@@ -1,5 +1,5 @@
 [Unit]
-Description=Quickshell (Bluetooth / Wi-Fi menus; config in ~/.config/quickshell)
+Description=Quickshell (menus, OSD, notifications; config in ~/.config/quickshell)
 Documentation=https://quickshell.org/docs/
 # Same lifecycle as waybar.service: up with the sway session, down with it.
 PartOf=graphical-session.target
@@ -13,6 +13,13 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
+# Quickshell is the notification server (Notifs.qml). dunst is only the
+# fallback: D-Bus-activated by the next notify-send while Quickshell is down.
+# Stop it on (re)start so Quickshell can take org.freedesktop.Notifications
+# back; "-" = fine if dunst isn't running. pkill catches a dunst started
+# outside systemd.
+ExecStartPre=-/usr/bin/systemctl --user stop dunst.service
+ExecStartPre=-/usr/bin/pkill -x dunst
 # --no-duplicate: a stray manual `qs` already owns the config, so don't start a
 # second copy that would fight it for the IPC socket.
 ExecStart=/usr/bin/qs --no-duplicate

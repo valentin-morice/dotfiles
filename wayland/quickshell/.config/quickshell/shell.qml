@@ -1,7 +1,9 @@
 // Quickshell entry point, running alongside waybar: the Bluetooth and Wi-Fi
-// menus and the volume / brightness / mic overlay.
+// menus, the volume / brightness / mic overlay, and notifications (toasts +
+// centre; Notifs.qml is the D-Bus server that replaced dunst).
 //
-//   qs ipc call menu toggle bluetooth|wifi     (waybar clicks)
+//   qs ipc call menu toggle bluetooth|wifi|notifications
+//   qs ipc call notifications toggleDnd|isDnd|hideToasts|clearAll
 //   qs ipc call osd volume <0-100> <muted>     (~/.local/bin/volume-notify)
 //   qs ipc call osd brightness <0-100>         (~/.local/bin/brightness-notify)
 //   qs ipc call osd mic <muted>                (~/.local/bin/toggle-mic-mute)
@@ -20,8 +22,10 @@ ShellRoot {
     WifiMenu { id: wifi; passwordDialog: wifiPassword }
     PasswordDialog { id: wifiPassword }
     Osd { id: osd }
+    NotificationToasts {}
+    NotificationCenter { id: center }
 
-    readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi })
+    readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center })
 
     IpcHandler {
         target: "menu"
@@ -45,5 +49,17 @@ ShellRoot {
         function volume(level: int, muted: bool): void { osd.show("volume", level, muted) }
         function brightness(level: int): void { osd.show("brightness", level, false) }
         function mic(muted: bool): void { osd.show("mic", 0, muted) }
+    }
+
+    IpcHandler {
+        target: "notifications"
+
+        function toggleDnd(): void { Notifs.setDnd(!Notifs.dnd) }
+        function setDnd(on: bool): void { Notifs.setDnd(on) }
+        function isDnd(): bool { return Notifs.dnd }
+        // $mod+Shift+BackSpace (was dunstctl close-all): hide the toasts; they
+        // stay in the centre.
+        function hideToasts(): void { Notifs.hideAllToasts() }
+        function clearAll(): void { Notifs.clearAll() }
     }
 }

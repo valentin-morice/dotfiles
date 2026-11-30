@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# waybar custom/dnd module — prints a bell-slash icon while dunst is paused, and
-# nothing otherwise (empty → module hidden). Refreshed by the DND keybind, which
-# sends `pkill -RTMIN+9 waybar`.
+# waybar custom/dnd module — prints a bell-slash icon while Do Not Disturb is on
+# (Quickshell's, or dunst's pause when Quickshell is down), nothing otherwise
+# (empty → module hidden). Refreshed by `pkill -RTMIN+9 waybar` from the DND
+# keybind and from Quickshell when DND is toggled in the notification centre.
 # Emits waybar JSON (return-type json) so the icon carries a "click to resume"
 # tooltip; empty text otherwise so waybar hides the module.
 #
@@ -14,7 +15,10 @@
 # emitted bare: style.css gives this module its font and size.
 icon=$(printf '\356\237\266')  # U+E7F6 notifications_off
 
-if [ "$(dunstctl is-paused 2>/dev/null)" = "true" ]; then
+paused=$(timeout 1 qs ipc call notifications isDnd 2>/dev/null) \
+    || paused=$(dunstctl is-paused 2>/dev/null)
+
+if [ "$paused" = "true" ]; then
     printf '{"text":"%s","tooltip":"Do Not Disturb — notifications paused; click to resume","class":"dnd"}\n' \
         "$icon"
 else

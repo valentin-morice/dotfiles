@@ -78,8 +78,9 @@ exec_always ~/.local/bin/theme-render --no-reload
 # Status bar.
 exec_always ~/.config/waybar/launch.sh
 
-# Notifications.
-exec dunst
+# Notifications: Quickshell's notification server (quickshell.service, started
+# with the session). dunst is no longer started here; it's the fallback, D-Bus-
+# activated by the first notification sent while Quickshell is down.
 
 # Moves notifications up to the screen edge while a window is fullscreen
 # (waybar's reserved space would otherwise push them ~56px down).
@@ -168,12 +169,13 @@ bindswitch --locked --reload lid:off output eDP-1 enable,  exec ~/.local/bin/kbd
 bindsym $mod+Shift+t exec ~/.local/bin/theme-switch toggle
 
 ### Notifications & utilities ------------------------------------------------
-# Do-Not-Disturb toggle (pauses dunst); the RTMIN+9 signal refreshes the DND bar
-# module immediately instead of waiting for its poll.
+# Do-Not-Disturb toggle (Quickshell, else pauses dunst); the RTMIN+9 signal
+# refreshes the DND bar module immediately instead of waiting for its poll.
 bindsym $mod+Shift+d exec ~/.local/bin/dnd-toggle
-# Dismiss all visible notifications; pop the most recent one back from history.
-bindsym $mod+Shift+BackSpace exec dunstctl close-all
-bindsym $mod+Shift+grave exec dunstctl history-pop
+# Hide all toasts (they stay in the centre); toggle the notification centre.
+# Each falls back to the dunst equivalent when Quickshell is down.
+bindsym $mod+Shift+BackSpace exec "qs ipc call notifications hideToasts || dunstctl close-all"
+bindsym $mod+Shift+grave exec "qs ipc call menu toggle notifications || dunstctl history-pop"
 # Night-light (gammastep) toggle + emoji picker.
 bindsym $mod+Shift+g exec ~/.local/bin/nightlight-toggle
 bindsym $mod+period exec ~/.local/bin/emoji-picker
