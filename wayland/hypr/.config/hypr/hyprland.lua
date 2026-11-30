@@ -1,0 +1,279 @@
+-- Hyprland 0.57 config (Lua). A port of ~/.config/sway/config: same keys, same
+-- apps, same session services; sway stays installed as the other ly login.
+--
+-- Shell: Quickshell (bar, menus, notifications, launcher, OSD) — compositor-
+-- agnostic via Compositor.qml, started with the same systemd target as on sway.
+-- Look: "subtle" — 12px corners like the Quickshell cards, short animations,
+-- no blur, no window shadows. Each is one line below.
+--
+-- Check without logging in:  Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
+-- Theme colours come from colors.lua, rendered by theme-render (palettes).
+
+local home = os.getenv("HOME")
+local bin = home .. "/.local/bin/"
+local mod = "SUPER"
+
+-- theme-render writes { active = "#rrggbb", … }; Hyprland wants rgb(rrggbb).
+local ok, colors = pcall(dofile, home .. "/.config/hypr/colors.lua")
+if not ok then colors = { active = "#5294e2", inactive = "#222222", urgent = "#900000" } end
+local function rgb(hex) return "rgb(" .. hex:gsub("^#", "") .. ")" end
+
+---------------------------------------------------------------------------
+-- Monitors (kanshi handles docked layouts, as on sway)
+---------------------------------------------------------------------------
+-- Scale 1 everywhere, like sway: "auto" picked 1.5 for the 13" 1920x1200
+-- panel and blew the whole interface up.
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+
+hl.env("XCURSOR_THEME", "Adwaita")
+hl.env("XCURSOR_SIZE", "24")
+
+---------------------------------------------------------------------------
+-- Look & feel
+---------------------------------------------------------------------------
+hl.config({
+    general = {
+        -- sway: gaps inner 10 → 5 per side here (10 between windows).
+        gaps_in = 5,
+        -- The Quickshell bar reserves 38px (tuned for sway's `gaps top -6`);
+        -- top 4 puts windows 10px under the 32px bar, like every other edge.
+        gaps_out = { top = 4, right = 10, bottom = 10, left = 10 },
+        border_size = 2,
+        col = {
+            active_border = rgb(colors.active),
+            inactive_border = rgb(colors.inactive),
+        },
+        layout = "dwindle",
+        resize_on_border = false,
+    },
+    decoration = {
+        rounding = 8,                   -- = Quickshell rows/buttons (12 felt too round on windows)
+        shadow = { enabled = false },
+        blur = { enabled = false },     -- no blur (aesthetics rule)
+    },
+    animations = { enabled = true },
+    -- Render a frame ahead so animation frames aren't dropped (the log showed
+    -- "cannot commit when a page-flip is awaiting" on this AMD 780M).
+    render = { new_render_scheduling = true },
+    dwindle = { preserve_split = true },
+    input = {
+        kb_layout = "us",
+        kb_options = "eurosign:5,lv3:ralt_switch",
+        repeat_delay = 250,
+        repeat_rate = 35,
+        follow_mouse = 1,
+        touchpad = {
+            tap_to_click = true,
+            natural_scroll = true,
+            disable_while_typing = true,
+        },
+    },
+    cursor = { inactive_timeout = 3 },  -- sway: seat * hide_cursor 3000
+    binds = { workspace_back_and_forth = true },
+    misc = {
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper = 0,    -- awww draws the wallpaper
+        focus_on_activate = true,       -- sway: focus_on_window_activation focus
+    },
+    ecosystem = { no_update_news = true, no_donation_nag = true },
+})
+
+-- Subtle motion: quick, short, no bounce.
+-- "out" is a steep ease-out, fine for things that pop/fade in place. Anything
+-- that TRAVELS (workspace slide, windows rearranging) uses "glide", a gentler
+-- cubic ease-out: at 60Hz a 300ms move is ~18 frames, and the steep curve did
+-- ~80% of the distance in the first 3–4, which read as flicker/jumping.
+hl.curve("out", { type = "bezier", points = { {0.22, 1}, {0.36, 1} } })
+hl.curve("glide", { type = "bezier", points = { {0.33, 1}, {0.68, 1} } })
+hl.animation({ leaf = "global",     enabled = true, speed = 4, bezier = "out" })
+hl.animation({ leaf = "windowsIn",  enabled = true, speed = 3, bezier = "out", style = "popin 92%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 2, bezier = "out", style = "popin 92%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "glide" })
+hl.animation({ leaf = "border",     enabled = true, speed = 3, bezier = "out" })
+hl.animation({ leaf = "fade",       enabled = true, speed = 3, bezier = "out" })
+hl.animation({ leaf = "layers",     enabled = false })   -- Quickshell animates itself
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "glide", style = "slide" })
+
+-- 3-finger swipe between workspaces, following the fingers (sway: bindgesture).
+hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
+---------------------------------------------------------------------------
+-- Session start (sway: the exec / exec_always lines)
+---------------------------------------------------------------------------
+hl.on("hyprland.start", function()
+    -- Same systemd target as sway, so Quickshell, batsignal, thunar… start.
+    -- SWAYSOCK may linger in the user manager from a sway session: drop it, or
+    -- Quickshell would think it's on sway.
+    hl.exec_cmd("systemctl --user unset-environment SWAYSOCK; "
+        .. "systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && "
+        .. "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && "
+        .. "systemctl --user start sway-session.target")
+    hl.exec_cmd("dex --autostart --environment Hyprland")
+    hl.exec_cmd("awww-daemon")
+    hl.exec_cmd(bin .. "theme-render --no-reload")
+    hl.exec_cmd(bin .. "clip-notify")
+    hl.exec_cmd("gammastep")
+    hl.exec_cmd("playerctld daemon")
+    hl.exec_cmd(bin .. "toggle-mic-mute --sync")
+    hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
+    hl.exec_cmd(home .. "/.config/sway/idle.sh")   -- swayidle works on Hyprland too
+    hl.exec_cmd("sway-audio-idle-inhibit")
+    hl.exec_cmd("kanshi")
+    hl.exec_cmd("ghostty --class=ghostty.dropdown")
+end)
+
+---------------------------------------------------------------------------
+-- Keys (same as sway)
+---------------------------------------------------------------------------
+local function run(cmd) return hl.dsp.exec_cmd(cmd) end
+
+-- Apps & menus
+hl.bind(mod .. " + Return",         run("ghostty"))
+hl.bind(mod .. " + SHIFT + Return", run("wl-relabel -- firefox"))
+hl.bind(mod .. " + SHIFT + F",      run("thunar"))
+hl.bind(mod .. " + SHIFT + V",      run("codium"))
+hl.bind(mod .. " + D",              run("qs ipc call launcher toggle || rofi -show drun -show-icons"))
+hl.bind(mod .. " + C",              run(bin .. "rofi-clip"))
+hl.bind(mod .. " + W",              run(bin .. "rofi-window"))
+hl.bind(mod .. " + P",              run(bin .. "rofi-profile"))
+hl.bind(mod .. " + N",              run("networkmanager_dmenu"))
+hl.bind(mod .. " + SHIFT + N",      run(bin .. "rofi-vpn"))
+hl.bind(mod .. " + B",              run(bin .. "rofi-bluetooth"))
+hl.bind(mod .. " + Escape",         run(bin .. "rofi-power"))
+hl.bind(mod .. " + period",         run(bin .. "emoji-picker"))
+hl.bind(mod .. " + SHIFT + T",      run(bin .. "theme-switch toggle"))
+hl.bind(mod .. " + SHIFT + D",      run(bin .. "dnd-toggle"))
+hl.bind(mod .. " + SHIFT + G",      run(bin .. "nightlight-toggle"))
+hl.bind(mod .. " + SHIFT + BackSpace", run("qs ipc call notifications hideToasts || dunstctl close-all"))
+hl.bind(mod .. " + SHIFT + grave",  run("qs ipc call menu toggle notifications || dunstctl history-pop"))
+hl.bind(mod .. " + SHIFT + X",      run("loginctl lock-session"))
+hl.bind(mod .. " + M",              run(bin .. "toggle-mic-mute"))
+
+-- Media keys (work on the lock screen too)
+local locked = { locked = true }
+local lockedRepeat = { locked = true, repeating = true }
+hl.bind("XF86AudioRaiseVolume",  run(bin .. "volume-notify up"),       lockedRepeat)
+hl.bind("XF86AudioLowerVolume",  run(bin .. "volume-notify down"),     lockedRepeat)
+hl.bind("XF86AudioMute",         run(bin .. "volume-notify mute"),     locked)
+hl.bind("XF86AudioMicMute",      run(bin .. "toggle-mic-mute"),        locked)
+hl.bind("XF86MonBrightnessUp",   run(bin .. "brightness-notify up"),   lockedRepeat)
+hl.bind("XF86MonBrightnessDown", run(bin .. "brightness-notify down"), lockedRepeat)
+hl.bind("XF86AudioPlay", run("playerctl --player=playerctld play-pause"), locked)
+hl.bind("XF86AudioNext", run("playerctl --player=playerctld next"),       locked)
+hl.bind("XF86AudioPrev", run("playerctl --player=playerctld previous"),   locked)
+
+-- Screenshots / recording
+hl.bind("Print",                 run(bin .. "screenshot region"))
+hl.bind("SHIFT + Print",         run(bin .. "screenshot full"))
+hl.bind("CTRL + Print",          run(bin .. "screenshot output"))
+hl.bind(mod .. " + SHIFT + Print", run(bin .. "screenshot window"))
+hl.bind(mod .. " + Print",       run(bin .. "screenrecord"))
+
+-- Windows: focus / move (hjkl and arrows), close, float, fullscreen
+local dirs = { h = "left", j = "down", k = "up", l = "right",
+               Left = "left", Down = "down", Up = "up", Right = "right" }
+for key, dir in pairs(dirs) do
+    hl.bind(mod .. " + " .. key,             hl.dsp.focus({ direction = dir }))
+    hl.bind(mod .. " + SHIFT + " .. key,     hl.dsp.window.move({ direction = dir }))
+end
+hl.bind(mod .. " + SHIFT + Q",     hl.dsp.window.close())
+hl.bind(mod .. " + F",             hl.dsp.window.fullscreen())
+hl.bind(mod .. " + SHIFT + space", hl.dsp.window.float())
+-- sway's split h / split v: choose where the NEXT window opens (dwindle
+-- "preselect"), then open it. Without one, dwindle splits by the focused
+-- window's shape (wide → side by side). $mod+t flips an existing split.
+hl.bind(mod .. " + semicolon",     hl.dsp.layout("preselect r"))
+hl.bind(mod .. " + V",             hl.dsp.layout("preselect d"))
+hl.bind(mod .. " + T",             hl.dsp.layout("togglesplit"))
+-- sway's tabbed/stacking layouts → Hyprland groups (tabs).
+hl.bind(mod .. " + E",             hl.dsp.group.toggle())
+hl.bind(mod .. " + S",             hl.dsp.group.toggle())
+
+-- Mouse: $mod + drag moves, $mod + right-drag resizes (sway: floating_modifier)
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Workspaces 1–8 (5–8 prefer the external monitor, like sway)
+for i = 1, 8 do
+    hl.bind(mod .. " + " .. i,         hl.dsp.focus({ workspace = i }))
+    hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i, follow = false }))
+end
+for i = 5, 8 do
+    hl.workspace_rule({ workspace = tostring(i), monitor = "desc:Lenovo Group Limited L24i-4A URHNYW8T" })
+end
+hl.bind(mod .. " + Tab", hl.dsp.focus({ workspace = "previous" }))
+
+-- Scratchpad (sway: move scratchpad / scratchpad show) → a special workspace
+hl.bind(mod .. " + SHIFT + minus", hl.dsp.window.move({ workspace = "special:scratch", follow = false }))
+hl.bind(mod .. " + minus",         hl.dsp.workspace.toggle_special("scratch"))
+
+-- Dropdown terminal ($mod+`): its own special workspace, started at login.
+hl.window_rule({
+    name = "dropdown-term",
+    match = { class = "^ghostty\\.dropdown$" },
+    workspace = "special:dropdown silent",
+    float = true,
+    size = { 1600, 700 },
+    center = true,
+})
+hl.bind(mod .. " + grave", hl.dsp.workspace.toggle_special("dropdown"))
+
+-- Reload / exit
+hl.bind(mod .. " + SHIFT + C", hl.dsp.reload_config())
+hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
+hl.bind(mod .. " + SHIFT + E", run(bin .. "rofi-confirm 'Exit Hyprland' " .. bin .. "session-exit logout 'End the Wayland session?'"))
+
+-- Resize mode ($mod+r), like sway's
+hl.bind(mod .. " + R", hl.dsp.submap("resize"))
+hl.define_submap("resize", function()
+    local step = 30
+    local grow = { h = { -step, 0 }, l = { step, 0 }, j = { 0, step }, k = { 0, -step },
+                   Left = { -step, 0 }, Right = { step, 0 }, Down = { 0, step }, Up = { 0, -step } }
+    for key, d in pairs(grow) do
+        hl.bind(key, hl.dsp.window.resize({ x = d[1], y = d[2], relative = true }), { repeating = true })
+    end
+    hl.bind("Return", hl.dsp.submap("reset"))
+    hl.bind("Escape", hl.dsp.submap("reset"))
+    hl.bind(mod .. " + R", hl.dsp.submap("reset"))
+end)
+
+-- Laptop lid: panel off while closed, keyboard backlight with it (sway: bindswitch)
+hl.bind("switch:on:Lid Switch", function()
+    hl.monitor({ output = "eDP-1", disabled = true })
+    hl.dispatch(hl.dsp.exec_cmd(bin .. "kbd-backlight-lid close"))
+end, locked)
+hl.bind("switch:off:Lid Switch", function()
+    hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1 })
+    hl.dispatch(hl.dsp.exec_cmd(bin .. "kbd-backlight-lid open"))
+end, locked)
+
+---------------------------------------------------------------------------
+-- Window rules (sway: for_window)
+---------------------------------------------------------------------------
+local function float_center(name, match, w, h)
+    local r = { name = name, match = match, float = true, center = true }
+    if w then r.size = { w, h } end
+    hl.window_rule(r)
+end
+float_center("netmenu",      { class = "^ghostty\\.netmenu$" }, 900, 600)
+float_center("keybind-help", { class = "^ghostty\\.keybind-help$" }, 1000, 820)
+float_center("polkit",       { class = "^polkit-gnome-authentication-agent-1$" })
+float_center("portal-gtk",   { class = "^xdg-desktop-portal-gtk$" })
+float_center("print-settings", { class = "^system-config-printer$", title = "^Print Settings - " }, 900, 600)
+float_center("gscan2pdf",    { class = "^net\\.sourceforge\\.gscan2pdf$" })
+float_center("chromium-taskmgr", { class = "^chromium-taskmanager$" }, 900, 600)
+float_center("chromium-devtools", { class = "^chromium-devtools$" }, 1200, 800)
+
+hl.window_rule({ name = "thunderbird-compose", match = { class = "^org\\.mozilla\\.Thunderbird$", title = "^Write:" }, float = true })
+hl.window_rule({ name = "browser-popups", match = { class = "^(chromium|firefox)-popup$" }, float = true })
+
+-- Picture-in-picture: floating, on every workspace
+hl.window_rule({ name = "firefox-pip",  match = { class = "^firefox$", title = "^Picture-in-Picture$" }, float = true, pin = true })
+hl.window_rule({ name = "chromium-pip", match = { class = "^chromium-pip$" }, float = true, pin = true })
+
+-- Keep the screen awake for fullscreen video
+hl.window_rule({ name = "video-awake", match = { class = "^(firefox|chromium|Chromium)$" }, idle_inhibit = "fullscreen" })
+
+-- Android emulator floats
+hl.window_rule({ name = "emulator", match = { class = "^Emulator$" }, float = true })

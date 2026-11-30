@@ -115,9 +115,12 @@ case "${1:-}" in
         # Panel off (any input powers it back on). A subcommand rather than an
         # inline swaymsg so recording can suppress it.
         recording_active && exit 0
-        exec swaymsg "output * power off" ;;
+        # Shared with the Hyprland session (same swayidle setup there).
+        if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then exec hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
+        else exec swaymsg "output * power off"; fi ;;
     dpms-on)
-        exec swaymsg "output * power on" ;;
+        if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then exec hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+        else exec swaymsg "output * power on"; fi ;;
     maybe-suspend)
         # Deep-idle: suspend after 30 min, but only on battery. The session is
         # already locked (600s), and before-sleep re-locks idempotently.

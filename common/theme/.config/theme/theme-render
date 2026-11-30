@@ -100,6 +100,7 @@ render tmux.theme.conf.tmpl           "$HOME/.config/tmux/theme.conf"
 # Quickshell watches this file (Theme.qml FileView) and recolours live, so it
 # needs no reload hook below.
 render quickshell.palette.json.tmpl   "$HOME/.config/quickshell/palette.json"
+render hypr.colors.lua.tmpl          "$HOME/.config/hypr/colors.lua"
 # qt6ct palette for Qt apps that opt in (qBittorrent). Order matters: the
 # colours first, then qt6ct.conf, whose replacement is what qt6ct's directory
 # watch picks up to reload running apps (see the templates).
@@ -124,9 +125,11 @@ render bluetuith.conf.tmpl            "$HOME/.config/bluetuith/bluetuith.conf"
 # sway config; we also ensure it here (first install / not yet ready). awww has
 # no `query` subcommand, so we detect readiness by retrying `awww img` until the
 # daemon's socket answers (~2s cap). If awww isn't installed, fall back to
-# swaybg via swaymsg.
+# swaybg via swaymsg. awww is compositor-agnostic, so it runs in any Wayland
+# session (keying it on SWAYSOCK skipped the wallpaper under Hyprland); only
+# the swaybg fallback is sway-specific.
 if [ -n "${THEME_wallpaper:-}" ]; then
-    if [ -n "${SWAYSOCK:-}" ] && command -v awww >/dev/null 2>&1; then
+    if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v awww >/dev/null 2>&1; then
         if ! pgrep -x awww-daemon >/dev/null 2>&1; then
             awww-daemon >/dev/null 2>&1 &
         fi
@@ -181,6 +184,10 @@ if [ "$reload" -eq 1 ]; then
     # Ghostty doesn't watch its config files; SIGUSR2 makes every running
     # instance re-read them (and so the freshly rendered colors include).
     pkill -USR2 -x ghostty 2>/dev/null || true
+    # Hyprland reads colors.lua via dofile, which it doesn't watch: reload it.
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null; then
+        hyprctl dispatch 'hl.dsp.reload_config()' >/dev/null 2>&1 || true
+    fi
     # Reload daemons that don't auto-reload. fastfetch and VSCode read/watch on their own. dunst reloads in place
     # (dunst 1.13+) so visible notifications and the 20-entry history survive a
     # theme switch (a restart wiped them). Fall back to a restart if dunst isn't

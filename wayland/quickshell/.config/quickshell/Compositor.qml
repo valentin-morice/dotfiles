@@ -48,9 +48,8 @@ Singleton {
             return Hyprland.workspaces.values
                 .filter(w => w.monitor?.name === output && w.id > 0)
                 .sort((a, b) => a.id - b.id)
-                .map(w => ({ name: w.name, focused: Hyprland.focusedWorkspace === w,
-                             visible: w.monitor?.activeWorkspace === w,
-                             urgent: w.urgent ?? false, ws: w }));
+                .map(w => ({ name: w.name, focused: w.focused, visible: w.active,
+                             urgent: w.urgent, ws: w }));
         if (isSway)
             return I3.workspaces.values
                 .filter(w => w.monitor?.name === output)
