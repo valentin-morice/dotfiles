@@ -102,10 +102,11 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "glide
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.config({
     gestures = {
-        -- Finger travel for a full switch (default 300 had to go too far),
-        -- and a quick short flick counts too (default speed threshold 30).
-        workspace_swipe_distance = 150,
-        workspace_swipe_min_speed_to_force = 15,
+        -- Finger travel for a full switch, settled by feel at 200 (default 300
+        -- went too far; 150 and 170 were too snappy). The quick-flick
+        -- threshold stays at its default (30); lowering it made light
+        -- accidental flicks switch.
+        workspace_swipe_distance = 200,
     },
 })
 
