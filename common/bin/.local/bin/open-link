@@ -24,11 +24,19 @@ fi
 
 [ $# -eq 1 ] || { echo "usage: open-link <url>" >&2; exit 2; }
 
-# Outside sway (or if the handoff fails) fall back to plain xdg-open.
-[ -n "${SWAYSOCK:-}" ] || exec xdg-open "$1"
+# Outside sway/Hyprland (or if the handoff fails) fall back to plain xdg-open.
+# Hyprland's exec_cmd hands out an activation token the same way sway's exec
+# does. Either way only this script's path and the temp file's name (no quotes,
+# no shell syntax) go into the compositor's command string.
+[ -n "${SWAYSOCK:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exec xdg-open "$1"
 f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/open-link.XXXXXXXXXX") || exec xdg-open "$1"
 printf '%s' "$1" > "$f"
-if ! swaymsg exec "$(readlink -f "$0") --run $f" >/dev/null 2>&1; then
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    handoff() { hyprctl dispatch "hl.dsp.exec_cmd(\"$(readlink -f "$0") --run $f\")" | grep -qx ok; }
+else
+    handoff() { swaymsg exec "$(readlink -f "$0") --run $f" >/dev/null 2>&1; }
+fi
+if ! handoff; then
     rm -f "$f"
     exec xdg-open "$1"
 fi

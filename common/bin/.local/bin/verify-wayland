@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runtime health check for the sway/Wayland session. Run this INSIDE a
-# sway session (after ./install.sh + logging into "sway" at ly):
+# Runtime health check for the Wayland session (sway or Hyprland). Run this
+# INSIDE a session (after ./install.sh + logging into sway or Hyprland at ly):
 #
 #     verify-wayland
 #
@@ -19,24 +19,35 @@ have() { command -v "$1" >/dev/null 2>&1; }
 running() { pgrep -x "$1" >/dev/null 2>&1; }
 
 H "Session"
-if [ -n "${SWAYSOCK:-}" ] && swaymsg -t get_version >/dev/null 2>&1; then
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && hyprctl version -j >/dev/null 2>&1; then
+    wm=hyprland
+    P "Hyprland is running ($(hyprctl version -j 2>/dev/null | jq -r .tag 2>/dev/null))"
+elif [ -n "${SWAYSOCK:-}" ] && swaymsg -t get_version >/dev/null 2>&1; then
+    wm=sway
     P "sway is running ($(swaymsg -t get_version 2>/dev/null | jq -r .human_readable 2>/dev/null))"
 else
-    F "not inside a sway session (SWAYSOCK unset / swaymsg failed) — run this in sway"
-    echo; echo "Aborting: the rest only makes sense under sway."; exit 1
+    F "not inside a sway or Hyprland session — run this in one"
+    echo; echo "Aborting: the rest only makes sense inside the session."; exit 1
 fi
 [ "${XDG_SESSION_TYPE:-}" = wayland ] && P "XDG_SESSION_TYPE=wayland" || W "XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-unset} (expected wayland)"
 case ":${XDG_CURRENT_DESKTOP:-}:" in
-    *:sway:*) P "XDG_CURRENT_DESKTOP contains sway (${XDG_CURRENT_DESKTOP}) — portal backend" ;;
+    *:sway:*|*:Hyprland:*) P "XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP} — portal backend" ;;
     *) W "XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-unset} — GTK3/Qt live theming may not work (see plan §8/§10)" ;;
 esac
 
 H "Compositor / WM (plan §1)"
-running sway && P "sway process up" || F "sway process not found"
-have swaynag && P "swaynag present (config-error bar)" || F "swaynag missing"
-seatcfg=$(swaymsg -t get_seats 2>/dev/null | jq -r '.[0].name' 2>/dev/null)
-[ -n "$seatcfg" ] && P "seat present ($seatcfg) — hide_cursor active" || W "could not read seat"
-out=$(swaymsg -t get_outputs 2>/dev/null | jq -r '.[] | select(.active) | .name' 2>/dev/null | head -1)
+if [ "$wm" = hyprland ]; then
+    hyprctl monitors -j >/dev/null 2>&1 && P "hyprctl answers (IPC up)" || F "hyprctl can't reach Hyprland"
+    Hyprland --verify-config -c "$HOME/.config/hypr/hyprland.lua" 2>&1 | tail -n1 | grep -qx 'config ok' \
+        && P "hyprland.lua verifies" || F "hyprland.lua has errors (Hyprland --verify-config)"
+    out=$(hyprctl monitors -j 2>/dev/null | jq -r 'first(.[]) | .name' 2>/dev/null)
+else
+    running sway && P "sway process up" || F "sway process not found"
+    have swaynag && P "swaynag present (config-error bar)" || F "swaynag missing"
+    seatcfg=$(swaymsg -t get_seats 2>/dev/null | jq -r '.[0].name' 2>/dev/null)
+    [ -n "$seatcfg" ] && P "seat present ($seatcfg) — hide_cursor active" || W "could not read seat"
+    out=$(swaymsg -t get_outputs 2>/dev/null | jq -r '.[] | select(.active) | .name' 2>/dev/null | head -1)
+fi
 [ -n "$out" ] && P "active output: $out" || W "no active output reported"
 # theme-render drives the wallpaper via awww (a swww fork) with a cross-fade now,
 # not swaybg — so check the awww daemon instead.
@@ -46,8 +57,25 @@ else
     W "awww-daemon not running — no wallpaper (theme-render falls back to swaybg)"
 fi
 
-H "Bar: waybar (plan §2)"
+H "Shell: Quickshell (bar, menus, notifications)"
+systemctl --user is-active --quiet quickshell.service && P "quickshell.service active" || F "quickshell.service not active"
+nowner=$(busctl --user status org.freedesktop.Notifications 2>/dev/null | sed -n 's/^Comm=//p')
+case "$nowner" in
+    qs) P "notifications served by Quickshell" ;;
+    dunst) W "notifications served by dunst (the fallback) — Quickshell down?" ;;
+    *) F "no notification server (${nowner:-none})" ;;
+esac
+qs ipc show 2>/dev/null | grep -q 'target dmenu' && P "picker IPC up (qs-dmenu works)" || W "picker IPC missing (qs-dmenu falls back to rofi)"
+
+if [ "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-bar" 2>/dev/null)" = 1 ]; then
+H "Bar: Quickshell bar (switched on)"
+[ "$(qs ipc call bar isEnabled 2>/dev/null)" = true ] && P "Quickshell bar is on" || F "Quickshell bar flag set, but the bar isn't on"
+running waybar && F "waybar is ALSO running (two bars)" || P "waybar stood down"
+H "Bar fallback: waybar (plan §2)"
+else
+H "Bar: waybar (Quickshell bar switched off)"
 running waybar && P "waybar running" || F "waybar not running (check ${XDG_STATE_HOME:-~/.local/state}/waybar.log)"
+fi
 cfg="$HOME/.config/waybar/config"
 if [ -f "$cfg" ]; then
     sed 's#^[[:space:]]*//.*##' "$cfg" | jq -e . >/dev/null 2>&1 \
@@ -58,8 +86,8 @@ else
     F "waybar config missing at $cfg"
 fi
 
-H "Launcher + menus: rofi (plan §3)"
-have rofi && P "rofi present ($(rofi -version 2>/dev/null | head -1))" || F "rofi missing (Wayland launcher)"
+H "Launcher + menus: Quickshell picker, rofi fallback (plan §3)"
+have rofi && P "rofi present as fallback ($(rofi -version 2>/dev/null | head -1))" || W "rofi missing (no fallback picker)"
 for b in rofi-clip rofi-window rofi-profile rofi-power dnd-toggle; do
     [ -x "$HOME/.local/bin/$b" ] && P "$b present" || F "$b missing (re-stow the bin package)"
 done
@@ -111,7 +139,10 @@ else
     F "waybar-mail script missing"
 fi
 
-H "Lock + idle: swaylock/swayidle (plan §7)"
+H "Lock + idle (plan §7)"
+if [ "$wm" = hyprland ]; then
+    have hyprlock && P "hyprlock present (Hyprland lock screen)" || W "hyprlock missing (lock falls back to swaylock)"
+fi
 have swaylock && P "swaylock present" || F "swaylock missing"
 running swayidle && P "swayidle running" || F "swayidle not running (idle-lock + before-sleep won't fire)"
 [ -x "$HOME/.config/sway/idle.sh" ] && P "idle.sh present" || F "idle.sh missing"
@@ -145,8 +176,13 @@ for m in waybar-recording waybar-dnd waybar-nightlight waybar-vpn; do
         F "$m missing (re-stow the waybar package)"
     fi
 done
-grep -q -- 'bindsym --locked XF86' "$HOME/.config/sway/config" \
-    && P "hardware keys are --locked (work at the lock screen)" || W "no --locked XF86 binds found"
+if [ "$wm" = hyprland ]; then
+    grep -q 'XF86Audio.*locked' "$HOME/.config/hypr/hyprland.lua" \
+        && P "hardware keys are locked binds (work at the lock screen)" || W "no locked XF86 binds found"
+else
+    grep -q -- 'bindsym --locked XF86' "$HOME/.config/sway/config" \
+        && P "hardware keys are --locked (work at the lock screen)" || W "no --locked XF86 binds found"
+fi
 have wtype && P "wtype present (emoji picker types the pick)" || W "wtype missing (emoji picker copies only)"
 
 printf '\n\033[1mSummary:\033[0m %d pass, %d warn, %d fail\n' "$pass" "$warn" "$fail"

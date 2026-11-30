@@ -15,6 +15,28 @@
 # isn't recoverable once merged, and guessing would be worse than leaving them.
 set -eu
 
+# Hyprland: same fold. Hyprland relocates 5-8 to the laptop itself (their
+# workspace rules name the external); move their windows onto 4 so those
+# workspaces empty out and vanish, and leave a focused 5-8 for 4.
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
+    i=0
+    until [ "$(hyprctl monitors -j | jq 'length')" -le 1 ]; do
+        i=$((i + 1))
+        [ "$i" -ge 20 ] && exit 0
+        sleep 0.1
+    done
+    focused=$(hyprctl activeworkspace -j | jq -r '.id')
+    hyprctl clients -j \
+        | jq -r '.[] | select(.workspace.id >= 5 and .workspace.id <= 8) | .address' \
+        | while read -r addr; do
+            hyprctl dispatch "hl.dsp.window.move({ window = \"address:$addr\", workspace = 4, follow = false })" >/dev/null 2>&1 || true
+        done
+    case "$focused" in
+        5|6|7|8) hyprctl dispatch 'hl.dsp.focus({ workspace = 4 })' >/dev/null 2>&1 || true ;;
+    esac
+    exit 0
+fi
+
 command -v swaymsg >/dev/null 2>&1 || exit 0
 [ -n "${SWAYSOCK:-}" ] || exit 0
 

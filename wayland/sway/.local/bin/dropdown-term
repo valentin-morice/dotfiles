@@ -6,6 +6,23 @@
 # `scratchpad show` below reveals it.
 set -eu
 
+# Hyprland: the dropdown lives on special:dropdown (hyprland.lua's window rule
+# sends any ghostty.dropdown there, silently). Respawn it if it was closed,
+# wait for it to map, then toggle the special workspace.
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    mapped() {
+        hyprctl clients -j | jq -e 'any(.[]; .class == "ghostty.dropdown")' >/dev/null 2>&1
+    }
+    if ! mapped; then
+        setsid -f ghostty --class=ghostty.dropdown >/dev/null 2>&1
+        i=0
+        while ! mapped; do
+            i=$((i + 1)); [ "$i" -ge 100 ] && break; sleep 0.02
+        done
+    fi
+    exec hyprctl dispatch 'hl.dsp.workspace.toggle_special("dropdown")'
+fi
+
 exists() {
     swaymsg -t get_tree \
         | jq -e '[.. | select(.app_id? == "ghostty.dropdown")] | length > 0' >/dev/null 2>&1

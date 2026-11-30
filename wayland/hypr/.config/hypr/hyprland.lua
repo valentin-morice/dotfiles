@@ -161,6 +161,9 @@ hl.bind(mod .. " + SHIFT + BackSpace", run("qs ipc call notifications hideToasts
 hl.bind(mod .. " + SHIFT + grave",  run("qs ipc call menu toggle notifications || dunstctl history-pop"))
 hl.bind(mod .. " + SHIFT + X",      run("loginctl lock-session"))
 hl.bind(mod .. " + M",              run(bin .. "toggle-mic-mute"))
+-- $mod+? : Hyprland matches Shift combos by the UNSHIFTED key (its default
+-- config binds SHIFT + 1, not SHIFT + exclam), so slash, not question.
+hl.bind(mod .. " + SHIFT + slash",  run(bin .. "keybind-help"))
 
 -- Media keys (work on the lock screen too)
 local locked = { locked = true }
@@ -229,7 +232,9 @@ hl.window_rule({
     size = { 1600, 700 },
     center = true,
 })
-hl.bind(mod .. " + grave", hl.dsp.workspace.toggle_special("dropdown"))
+-- Via dropdown-term, which respawns the terminal if it was closed (Ctrl-D)
+-- before toggling, so $mod+` never turns into a dead key.
+hl.bind(mod .. " + grave", run(bin .. "dropdown-term"))
 
 -- Reload / exit
 hl.bind(mod .. " + SHIFT + C", hl.dsp.reload_config())

@@ -36,6 +36,21 @@ if [ -n "${SWAYSOCK:-}" ]; then
     if [ -n "$pick" ] && [ "$target" != "$focused" ]; then
         swaymsg workspace number "$target" >/dev/null 2>&1
     fi
+elif [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    # Same pick from Hyprland's view: busy = has windows; the active
+    # workspace's monitor decides which four come first.
+    pick=$(hyprctl workspaces -j 2>/dev/null | jq -r \
+        --argjson a "$(hyprctl activeworkspace -j 2>/dev/null)" '
+        [.[] | select(.windows > 0) | .id] as $busy
+        | (if $a.monitor == "eDP-1" then [1,2,3,4,5,6,7,8] else [5,6,7,8,1,2,3,4] end)
+        | map(select(IN($busy[]) | not))
+        | if length > 0 then "\(.[0]) \($a.id)" else empty end' 2>/dev/null)
+    target=${pick% *}
+    focused=${pick#* }
+    # Same skip: binds.workspace_back_and_forth would bounce back otherwise.
+    if [ -n "$pick" ] && [ "$target" != "$focused" ]; then
+        hyprctl dispatch "hl.dsp.focus({ workspace = $target })" >/dev/null 2>&1
+    fi
 fi
 
 # Same invocation as the stock mpv.desktop.

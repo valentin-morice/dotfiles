@@ -1,10 +1,11 @@
 #!/bin/sh
-# keybind-help — on-screen sway keybinding cheat sheet.
+# keybind-help — on-screen keybinding cheat sheet (sway and Hyprland).
 #
 # Curated by hand (NOT auto-generated from the config): grouped by task and
 # ordered by how often each bind gets reached for, so it reads like a cheat
-# sheet rather than a config dump. Keep in sync with ~/.config/sway/config when
-# binds change — the sections below mirror that file's own section comments.
+# sheet rather than a config dump. Keep in sync with ~/.config/sway/config and
+# ~/.config/hypr/hyprland.lua when binds change. Only the layout keys differ
+# between the two; the left column has a variant for each.
 #
 # Bound to $mod+? ($mod+Shift+slash). Toggle model mirrors dropdown-term: a bare invocation opens
 # the sheet in a floating ghostty (app_id ghostty.keybind-help, floated + centred by a
@@ -22,13 +23,48 @@ if [ "${1:-}" = "--show" ]; then
     # Left and right columns as independent single-column blocks; `pr -m` lays
     # them side by side. No ANSI inside these blocks — pr counts escape bytes as
     # width and the columns would drift.
-    cat >"$tmp/l" <<'EOF'
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        wm=Hyprland
+        cat >"$tmp/l" <<'EOF'
 WINDOWS & APPS
   Mod+Return         terminal
-  Mod+Shift+Return   browser (chromium)
+  Mod+Shift+Return   browser (firefox)
   Mod+Shift+f        file manager (thunar)
   Mod+Shift+v        editor (codium)
-  Mod+d              app launcher (rofi)
+  Mod+d              app launcher
+  Mod+w              window switcher
+  Mod+c              clipboard history
+  Mod+p              CPU power-profile
+  Mod+n              Wi-Fi menu
+  Mod+Shift+n        VPN country menu
+  Mod+b              Bluetooth menu
+  Mod+grave          drop-down terminal
+  Mod+Shift+q        close window
+FOCUS & MOVE
+  Mod+h j k l        focus L / D / U / R
+  Mod+Shift+h j k l  move window
+  Mod+arrows         focus (Shift = move)
+  Mod+drag           move window
+  Mod+right-drag     resize window
+  3-finger swipe     switch workspace
+LAYOUT
+  Mod+;              next window: right
+  Mod+v              next window: below
+  Mod+t              flip split direction
+  Mod+f              fullscreen toggle
+  Mod+e / Mod+s      tab group toggle
+  Mod+Shift+space    floating toggle
+  Mod+r              resize mode
+EOF
+    else
+        wm=sway
+        cat >"$tmp/l" <<'EOF'
+WINDOWS & APPS
+  Mod+Return         terminal
+  Mod+Shift+Return   browser (firefox)
+  Mod+Shift+f        file manager (thunar)
+  Mod+Shift+v        editor (codium)
+  Mod+d              app launcher
   Mod+w              window switcher
   Mod+c              clipboard history
   Mod+p              CPU power-profile
@@ -56,6 +92,7 @@ LAYOUT
   Mod+r              resize mode
   Mod+g              gaps mode
 EOF
+    fi
 
     cat >"$tmp/rr" <<'EOF'
 WORKSPACES
@@ -79,7 +116,7 @@ NOTIFY / THEME / HW
   Mod+Shift+g        night light
   Mod+Shift+d        do-not-disturb
   Mod+Shift+Bksp     clear notifications
-  Mod+Shift+grave    restore last notif
+  Mod+Shift+grave    notification centre
   Mod+period         emoji picker
   Mod+m              mic mute
   Fn row             vol/bright/media*
@@ -88,29 +125,35 @@ SESSION
   Mod+Escape         power menu
   Mod+Shift+x        lock screen
   Mod+Shift+c or r   reload config
-  Mod+Shift+e        exit sway
+  Mod+Shift+e        exit session
 EOF
 
     {
-        printf '%s  sway keybindings%s   %sMod = Super%s\n' "$b" "$r" "$dim" "$r"
+        printf '%s  %s keybindings%s   %sMod = Super%s\n' "$b" "$wm" "$r" "$dim" "$r"
         printf '\n'
         pr -m -t -T -w 96 "$tmp/l" "$tmp/rr" | expand
-        printf '\n%sMODES%s  resize (Mod+r): j k l ; or arrows  ·  Return / Esc to exit\n' "$b" "$r"
-        printf '         gaps (Mod+g): +/- adjust  ·  0 reset  ·  Return / Esc to exit\n'
+        printf '\n%sMODES%s  resize (Mod+r): h j k l or arrows  ·  Return / Esc to exit\n' "$b" "$r"
+        [ "$wm" = sway ] && printf '         gaps (Mod+g): +/- adjust  ·  0 reset  ·  Return / Esc to exit\n'
         printf '%s  * hardware keys keep working on the lock screen.%s\n' "$dim" "$r"
         printf '%s  press q to close.%s\n' "$dim" "$r"
-    } | less -R
+    } | less -R -~   # -~: blank, not "~", for the lines past the sheet
     exit 0
 fi
 
 # --- outer mode: toggle the popup terminal -----------------------------------
-exists() {
-    swaymsg -t get_tree \
-        | jq -e '[.. | select(.app_id? == "ghostty.keybind-help")] | length > 0' >/dev/null 2>&1
-}
-
-if exists; then
-    exec swaymsg '[app_id="ghostty.keybind-help"] kill'
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    addr=$(hyprctl clients -j | jq -r 'first(.[] | select(.class == "ghostty.keybind-help")) | .address // empty')
+    if [ -n "$addr" ]; then
+        exec hyprctl dispatch "hl.dsp.window.close({ window = \"address:$addr\" })"
+    fi
+else
+    exists() {
+        swaymsg -t get_tree \
+            | jq -e '[.. | select(.app_id? == "ghostty.keybind-help")] | length > 0' >/dev/null 2>&1
+    }
+    if exists; then
+        exec swaymsg '[app_id="ghostty.keybind-help"] kill'
+    fi
 fi
 
 exec ghostty --class=ghostty.keybind-help -e "$0" --show
