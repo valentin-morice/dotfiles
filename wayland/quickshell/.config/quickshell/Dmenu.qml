@@ -70,14 +70,20 @@ Scope {
         pendingOut = out;
         const f = flags.split(",");
         const opt = k => f.includes(k);
-        const selected = parseInt((f.find(x => x.startsWith("selected=")) ?? "selected=0").slice(9)) || 0;
+        const num = (k, d) => parseInt((f.find(x => x.startsWith(k + "=")) ?? "").slice(k.length + 1)) || d;
+        const selected = num("selected", 0);
+        // -mesg text sits next to the rows file (written by qs-dmenu).
+        mesgFile.path = opt("mesg") ? itemsPath.replace(/rows$/, "mesg") : "";
         reader.path = "";
         reader.path = itemsPath;
         reader.request = { prompt, out, selected,
                            password: opt("password"), index: opt("index"), custom: !opt("nocustom"),
-                           markup: opt("markup") };
+                           markup: opt("markup"), cards: num("cards", 0),
+                           message: opt("mesg") ? mesgFile.text() : "" };
         reader.reload();
     }
+
+    FileView { id: mesgFile; blockLoading: true; printErrors: false }
 
     FileView {
         id: reader
@@ -94,7 +100,9 @@ Scope {
                 items: rows,
                 selected: req.selected,
                 password: req.password,
-                custom: req.custom,
+                custom: req.custom && !req.cards,
+                cards: req.cards,
+                message: req.message,
                 onAccept: (item, query) => {
                     root.pendingOut = "";
                     if (item) root.reply(req.out, 0, req.index ? String(item.index) : item.raw);

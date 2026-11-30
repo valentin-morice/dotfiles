@@ -13,6 +13,9 @@ import Quickshell.Wayland
 //       selected: 0,                   // initially highlighted row
 //       password: false,               // masked single-line prompt, no list
 //       custom: false,                 // Enter with no match returns the query
+//       cards: 0,                      // >0: card grid with that many columns,
+//                                      //     no search (power / confirm menus)
+//       message: "",                   // a line above the list / cards
 //       onAccept: (item, query) => {}, // item is null for a custom/password answer
 //       onCancel: () => {},
 //   })
@@ -28,6 +31,9 @@ PanelWindow {
     property var allItems: []
     property string query: ""
     readonly property bool password: opts.password ?? false
+    readonly property int cards: opts.cards ?? 0
+    readonly property string message: opts.message ?? ""
+    property int cardIndex: 0
 
     // Filtered + ranked view of allItems.
     readonly property var shown: {
@@ -57,8 +63,12 @@ PanelWindow {
         query = "";
         field.text = "";
         list.currentIndex = Math.max(0, Math.min(o.selected ?? 0, allItems.length - 1));
+        cardIndex = list.currentIndex;
         open = true;
-        Qt.callLater(() => { field.forceActiveFocus(); list.positionViewAtIndex(list.currentIndex, ListView.Contain); });
+        Qt.callLater(() => {
+            if (cards) cardKeys.forceActiveFocus();
+            else { field.forceActiveFocus(); list.positionViewAtIndex(list.currentIndex, ListView.Contain); }
+        });
     }
 
     function finish(item, accepted) {
@@ -71,6 +81,7 @@ PanelWindow {
 
     function accept() {
         if (password) { finish(null, true); return; }
+        if (cards) { const c = shown[cardIndex]; if (c) finish(c, true); return; }
         const it = shown[list.currentIndex];
         if (it) finish(it, true);
         else if (opts.custom && query !== "") finish(null, true);
@@ -129,7 +140,7 @@ PanelWindow {
             id: card
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.round(parent.height * 0.22)
-            width: 640
+            width: root.cards ? root.cards * 132 + (root.cards - 1) * 12 + 2 * 20 : 640
             height: layout.implicitHeight + 2 * 8
             radius: Theme.radius + 2
             color: Theme.bg
@@ -141,11 +152,99 @@ PanelWindow {
             ColumnLayout {
                 id: layout
                 anchors.fill: parent
-                anchors.margins: 8
+                anchors.margins: root.cards ? 20 : 8
                 spacing: 0
+
+                // -mesg line ("Shut down the machine?").
+                Label {
+                    visible: root.message !== ""
+                    Layout.fillWidth: true
+                    Layout.topMargin: root.cards ? 0 : 8
+                    Layout.bottomMargin: root.cards ? 16 : 8
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: root.message
+                    color: Theme.fg
+                    font.weight: Font.DemiBold
+                }
+
+                // Card mode: a grid of big icon cards, no search. Arrows/Tab
+                // move, Enter picks, Esc cancels.
+                FocusScope {
+                    id: cardKeys
+                    visible: root.cards > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: cardGrid.implicitWidth
+                    implicitHeight: cardGrid.implicitHeight
+
+                    Keys.onPressed: e => {
+                        const n = root.shown.length, c = root.cards;
+                        if (n === 0) return;
+                        if (e.key === Qt.Key_Escape) root.finish(null, false);
+                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) root.accept();
+                        else if (e.key === Qt.Key_Right || e.key === Qt.Key_Tab || e.key === Qt.Key_L) root.cardIndex = (root.cardIndex + 1) % n;
+                        else if (e.key === Qt.Key_Left || e.key === Qt.Key_Backtab || e.key === Qt.Key_H) root.cardIndex = (root.cardIndex - 1 + n) % n;
+                        else if (e.key === Qt.Key_Down || e.key === Qt.Key_J) root.cardIndex = Math.min(n - 1, root.cardIndex + c);
+                        else if (e.key === Qt.Key_Up || e.key === Qt.Key_K) root.cardIndex = Math.max(0, root.cardIndex - c);
+                        else return;
+                        e.accepted = true;
+                    }
+
+                    Grid {
+                        id: cardGrid
+                        columns: Math.max(1, root.cards)
+                        spacing: 12
+
+                        Repeater {
+                            model: root.cards ? root.shown : []
+                            delegate: Rectangle {
+                                id: cardItem
+                                required property var modelData
+                                required property int index
+                                readonly property bool current: root.cardIndex === index
+                                width: 132
+                                height: 116
+                                radius: Theme.radius
+                                color: current ? Theme.accent : cardMouse.containsMouse ? Theme.bgSel : Theme.bgAlt
+                                border.width: current ? 0 : 1
+                                border.color: Theme.borderSoft
+                                Behavior on color { ColorAnimation { duration: 90 } }
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 10
+                                    Icon {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        name: cardItem.modelData.icon ?? ""
+                                        size: 36
+                                        color: cardItem.current ? Theme.accentText : Theme.fg
+                                    }
+                                    Label {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: cardItem.modelData.text ?? ""
+                                        textFormat: Text.PlainText
+                                        color: cardItem.current ? Theme.accentText : Theme.fgSoft
+                                        font.weight: Font.Medium
+                                        px: 14
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: cardMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onEntered: root.cardIndex = cardItem.index
+                                    onClicked: { root.cardIndex = cardItem.index; root.accept(); }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // Search field.
                 RowLayout {
+                    visible: root.cards === 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: 48
                     Layout.leftMargin: 12
@@ -194,11 +293,11 @@ PanelWindow {
                     }
                 }
 
-                Separator { visible: list.count > 0 }
+                Separator { visible: root.cards === 0 && list.count > 0 }
 
                 ListView {
                     id: list
-                    visible: count > 0
+                    visible: root.cards === 0 && count > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(count, 8) * 44
                     clip: true
@@ -272,7 +371,7 @@ PanelWindow {
                 }
 
                 Label {
-                    visible: !root.password && list.count === 0 && root.query !== ""
+                    visible: root.cards === 0 && !root.password && list.count === 0 && root.query !== ""
                     Layout.fillWidth: true
                     Layout.preferredHeight: 40
                     Layout.leftMargin: 12

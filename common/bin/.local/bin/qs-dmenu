@@ -6,12 +6,14 @@
 # Supported (what the dotfiles' menus use): -p PROMPT, -password, -format i,
 # -selected-row N, -no-custom, -markup-rows (a Material-glyph span becomes the
 # row icon, an alpha span its dimmed detail) and rofi's icon rows
-# ("text\0icon\x1fPATH"). Styling flags (-theme-str, -show-icons, -i, …) are
-# accepted and ignored; the Picker has one look.
+# ("text\0icon\x1fPATH"), -mesg (a line above the list). A -theme-str with
+# rofi's card grid (rofi-card-theme.sh: "listview { columns: N …") switches
+# the Picker to its card mode with N columns: the power / confirm / profile
+# menus. Other styling flags (-show-icons, -i, …) are accepted and ignored.
 set -u
 
 orig=("$@")
-prompt="" flags=()
+prompt="" mesg="" flags=()
 while [ $# -gt 0 ]; do
     case "$1" in
         -p) prompt="${2:-}"; shift ;;
@@ -20,7 +22,11 @@ while [ $# -gt 0 ]; do
         -selected-row) flags+=("selected=${2:-0}"); shift ;;
         -no-custom) flags+=(nocustom) ;;
         -markup-rows) flags+=(markup) ;;
-        -theme-str|-theme|-mesg|-l|-lines|-width|-matching|-sort|-sorting-method) shift ;;
+        -mesg) mesg="${2:-}"; shift ;;
+        -theme-str)
+            if [[ "${2:-}" =~ columns:[[:space:]]*([0-9]+) ]]; then flags+=("cards=${BASH_REMATCH[1]}"); fi
+            shift ;;
+        -theme|-l|-lines|-width|-matching|-sort|-sorting-method) shift ;;
         *) ;;   # -dmenu, -i, -show-icons, …
     esac
     shift
@@ -32,6 +38,7 @@ prompt="${prompt%❯}"; prompt="${prompt% }"; prompt="${prompt^}"
 dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/qs-dmenu.XXXXXX") || exit 1
 trap 'rm -rf "$dir"' EXIT
 cat > "$dir/rows"
+if [ -n "$mesg" ]; then printf '%s' "$mesg" > "$dir/mesg"; flags+=(mesg); fi
 mkfifo "$dir/answer"
 
 joined=$(IFS=,; printf '%s' "${flags[*]:-}")
