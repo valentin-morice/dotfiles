@@ -1,6 +1,7 @@
 #!/bin/bash
-# Adjust volume and show a dunst notification with a Nerd Font icon, a
-# right-aligned percentage, and a progress bar.
+# Adjust volume and show it: the Quickshell overlay (Osd.qml) when the shell
+# is up, else a dunst notification with a Nerd Font icon, a right-aligned
+# percentage, and a progress bar.
 # Usage: volume-notify up|down|mute
 set -u
 command -v pactl       >/dev/null || { echo "volume-notify: pactl not found" >&2; exit 1; }
@@ -53,7 +54,10 @@ left="$icon Volume"
 LC_CTYPE=C.UTF-8
 title="$left$(printf '%*s' $((WIDTH - ${#left} - ${#right})) '')$right"
 
-notify-send -t 1500 \
+# Overlay first (~25ms round-trip); timeout caps a wedged shell. Fall back to
+# the notification only if Quickshell didn't take it.
+timeout 1 qs ipc call osd volume "$vol" "$([ "$muted" = yes ] && echo true || echo false)" >/dev/null 2>&1 \
+    || notify-send -t 1500 \
             -h string:x-canonical-private-synchronous:volume \
             -h int:value:"$bar" \
             "$title"

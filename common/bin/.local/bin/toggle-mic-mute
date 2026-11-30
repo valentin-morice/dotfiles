@@ -17,10 +17,10 @@ fi
 pactl set-source-mute @DEFAULT_SOURCE@ toggle
 if [ "$(pactl get-source-mute @DEFAULT_SOURCE@)" = "Mute: yes" ]; then
     brightnessctl -d platform::micmute s 1 >/dev/null 2>&1 || true
-    icon="󰍭"; right="muted"
+    icon="󰍭"; right="muted"; qs_muted=true
 else
     brightnessctl -d platform::micmute s 0 >/dev/null 2>&1 || true
-    icon="󰍬"; right="on"
+    icon="󰍬"; right="on"; qs_muted=false
 fi
 
 left="$icon Microphone"
@@ -30,4 +30,6 @@ left="$icon Microphone"
 LC_CTYPE=C.UTF-8
 title="$left$(printf '%*s' $((WIDTH - ${#left} - ${#right})) '')$right"
 
-notify-send -t 1500 -h string:x-canonical-private-synchronous:micmute "$title"
+# Quickshell overlay first; fall back to the notification only if it didn't take it.
+timeout 1 qs ipc call osd mic "$qs_muted" >/dev/null 2>&1 \
+    || notify-send -t 1500 -h string:x-canonical-private-synchronous:micmute "$title"
