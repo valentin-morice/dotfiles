@@ -1,15 +1,16 @@
 # xdg-desktop-portal-wlr — screencast source chooser.
 #
-# Pin rofi as the screencast chooser. Without this, chooser_type defaults to
+# Pin qs-dmenu (the Quickshell picker; falls back to rofi) as the screencast chooser. Without this, chooser_type defaults to
 # auto-detection from a hardcoded list (slurp, wmenu, wofi, rofi, bemenu, mew,
 # fuzzel); installing any of those earlier in the list would silently hijack
 # which chooser appears. Pinning keeps behaviour deterministic across machines.
 #
 # dmenu mode feeds the source list (outputs + "Window: <id>" toplevels) to
-# rofi on stdin and reads the pick on stdout, so both full-screen and
+# the picker on stdin and reads the pick on stdout, so both full-screen and
 # individual-window sharing work. Scoped to [screencast] only — screenshots
 # keep slurp's graphical region-select (default). The "share ❯" prompt follows
-# the same "<name> ❯" convention as every other rofi menu (rofi-clip, rofi-window…).
+# the same "<name> ❯" convention as the other menus. Full path: the portal runs
+# under systemd's bare PATH, which lacks ~/.local/bin.
 [screencast]
 chooser_type=dmenu
-chooser_cmd=rofi -dmenu -p "share ❯"
+chooser_cmd=$HOME/.local/bin/qs-dmenu -dmenu -p "share ❯"

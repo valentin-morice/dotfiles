@@ -51,8 +51,8 @@ done
 # row of three (columns:3, lines:1) and a wider window.
 theme=$(rofi_card_theme 640px 3 1)
 
-idx=$(printf '%s' "$rows" | rofi -dmenu -markup-rows -selected-row "$sel_row" -format i -theme-str "$theme") || exit 0
+idx=$(printf '%s' "$rows" | qs-dmenu -dmenu -markup-rows -selected-row "$sel_row" -format i -theme-str "$theme") || exit 0
 [ -n "$idx" ] || exit 0
 powerprofilesctl set "${profiles[idx]}"
 # refresh the waybar power-profile icon immediately (interval is only a fallback)
-pkill -RTMIN+11 waybar 2>/dev/null || true
+"$HOME/.local/bin/bar-refresh" 11

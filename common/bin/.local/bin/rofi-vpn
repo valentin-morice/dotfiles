@@ -72,7 +72,7 @@ def row(icon, label, detail=""):
 def rofi(rows, prompt, selected=0):
     """Show a list, return the picked index (or None on Escape)."""
     p = subprocess.run(
-        ["rofi", "-dmenu", "-i", "-markup-rows", "-format", "i",
+        ["qs-dmenu", "-dmenu", "-i", "-markup-rows", "-format", "i",
          "-selected-row", str(selected), "-p", f"{prompt} ❯"],
         input="\n".join(rows), capture_output=True, text=True)
     out = p.stdout.strip()

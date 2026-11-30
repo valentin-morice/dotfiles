@@ -55,7 +55,7 @@ sel=$(
             icon="text-x-generic"
         fi
         printf '%s\0icon\x1f%s\n' "$line" "$icon"
-    done | rofi -dmenu -show-icons -p 'clipboard ❯' -theme-str 'element-icon { size: 28px; }'
+    done | qs-dmenu -dmenu -show-icons -p 'clipboard ❯' -theme-str 'element-icon { size: 28px; }'
 ) || exit 0
 
 [ -n "$sel" ] || exit 0   # cancelled — don't clobber the clipboard with empty

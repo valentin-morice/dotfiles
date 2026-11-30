@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refresh a bar module by its signal number, whichever bar is running:
+# waybar (custom modules re-run on SIGRTMIN+N) or the Quickshell bar
+# (`qs ipc call bar signal N`). Replaces the bare `pkill -RTMIN+N waybar`
+# the scripts used to send. Never fails: no bar up is fine.
+#
+#   bar-refresh <n>     8 recording · 9 dnd · 10 night light · 11 power profile
+#                       12 vpn · 13 meeting
+n="${1:?usage: bar-refresh <signal-number>}"
+pkill -RTMIN+"$n" waybar 2>/dev/null || true
+timeout 1 qs ipc call bar signal "$n" >/dev/null 2>&1 || true

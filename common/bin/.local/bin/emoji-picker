@@ -4,7 +4,7 @@
 # bind). Bound to $mod+period. Extend the list below to taste.
 set -eu
 
-sel=$(rofi -dmenu -p 'emoji ❯' <<'EOF'
+sel=$(qs-dmenu -dmenu -p 'emoji ❯' <<'EOF'
 😀 grinning face
 😁 beaming smile
 😂 tears of joy

@@ -22,7 +22,7 @@ prompt="password"
 # "Search" placeholder is blanked because it reads wrong on a password field.
 # rofi-bluetooth's PIN prompt (rofi_input) uses the same theme string.
 ask() {
-    rofi -dmenu -password -p "$prompt ❯" \
+    qs-dmenu -dmenu -password -p "$prompt ❯" \
         -theme-str 'mainbox { children: [ inputbar ]; } entry { placeholder: ""; }' </dev/null
 }
 

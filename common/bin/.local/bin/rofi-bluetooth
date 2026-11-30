@@ -133,11 +133,11 @@ def rofi(rows, prompt, selected=0):
     """Show a list, return the picked index (or None on Escape)."""
     try:
         p = subprocess.run(
-            ["rofi", "-dmenu", "-i", "-markup-rows", "-format", "i",
+            ["qs-dmenu", "-dmenu", "-i", "-markup-rows", "-format", "i",
              "-selected-row", str(selected), "-p", f"{prompt} ❯"],
             input="\n".join(rows), capture_output=True, text=True)
     except FileNotFoundError:
-        sys.exit("rofi-bluetooth: rofi not found")
+        sys.exit("rofi-bluetooth: qs-dmenu not found")
     out = p.stdout.strip()
     return int(out) if p.returncode == 0 and out.isdigit() else None
 
@@ -147,7 +147,7 @@ def rofi_input(prompt):
     as rofi-pinentry — the list is dropped from mainbox's children (an empty
     listview still adds mainbox spacing below the input) and the theme's
     "Search" placeholder is blanked. Returns the typed text or None."""
-    p = subprocess.run(["rofi", "-dmenu", "-p", f"{prompt} ❯", "-theme-str",
+    p = subprocess.run(["qs-dmenu", "-dmenu", "-p", f"{prompt} ❯", "-theme-str",
                         'mainbox { children: [ inputbar ]; } entry { placeholder: ""; }'],
                        input="", capture_output=True, text=True)
     out = p.stdout.strip()

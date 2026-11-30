@@ -2,4 +2,4 @@
 # Menu backend for dunst actions (dunstrc: `dmenu = ~/.local/bin/dunst-dmenu`).
 # dunst pipes the action list on stdin and reads the pick on stdout — the same
 # contract as dmenu; rofi's -dmenu mode speaks it natively.
-exec rofi -dmenu -p 'dunst ❯'
+exec "$HOME/.local/bin/qs-dmenu" -dmenu -p 'dunst ❯'   # full path: dunst runs under systemd's bare PATH

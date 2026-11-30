@@ -33,7 +33,7 @@ idx=$(printf '%s\n' "$list" | awk -F'\t' '{
         disp = $3
         for (i = 4; i <= NF; i++) disp = disp "\t" $i
         printf "%s%cicon\37%s\n", disp, 0, $2
-    }' | rofi -dmenu -show-icons -format 'i' -p 'window ❯') || exit 0
+    }' | qs-dmenu -dmenu -show-icons -format 'i' -p 'window ❯') || exit 0
 [ -n "$idx" ] || exit 0
 
 id=$(printf '%s\n' "$list" | awk -F'\t' -v n="$((idx + 1))" 'NR == n { print $1; exit }')

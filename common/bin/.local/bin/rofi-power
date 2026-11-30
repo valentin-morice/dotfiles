@@ -51,6 +51,6 @@ done
 # per-card styling and why the state-qualified selectors are required).
 theme=$(rofi_card_theme 440px 2 2)
 
-idx=$(printf '%s' "$rows" | rofi -dmenu -markup-rows -format i -theme-str "$theme") || exit 0
+idx=$(printf '%s' "$rows" | qs-dmenu -dmenu -markup-rows -format i -theme-str "$theme") || exit 0
 [ -n "$idx" ] || exit 0
 exec "$HOME/.local/bin/power-menu" "${actions[idx]}"

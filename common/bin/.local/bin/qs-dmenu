@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Drop-in for `rofi -dmenu`, drawn by Quickshell's Picker (Dmenu.qml): rows on
+# stdin, the pick on stdout, exit 1 when cancelled. Falls back to the real
+# rofi -dmenu with the original arguments when Quickshell isn't running.
+#
+# Supported (what the dotfiles' menus use): -p PROMPT, -password, -format i,
+# -selected-row N, -no-custom, -markup-rows (a Material-glyph span becomes the
+# row icon, an alpha span its dimmed detail) and rofi's icon rows
+# ("text\0icon\x1fPATH"). Styling flags (-theme-str, -show-icons, -i, …) are
+# accepted and ignored; the Picker has one look.
+set -u
+
+orig=("$@")
+prompt="" flags=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -p) prompt="${2:-}"; shift ;;
+        -password) flags+=(password) ;;
+        -format) [ "${2:-}" = i ] && flags+=(index); shift ;;
+        -selected-row) flags+=("selected=${2:-0}"); shift ;;
+        -no-custom) flags+=(nocustom) ;;
+        -markup-rows) flags+=(markup) ;;
+        -theme-str|-theme|-mesg|-l|-lines|-width|-matching|-sort|-sorting-method) shift ;;
+        *) ;;   # -dmenu, -i, -show-icons, …
+    esac
+    shift
+done
+
+# rofi prompts read "name ❯"; the Picker shows it as a placeholder: "Name".
+prompt="${prompt%❯}"; prompt="${prompt% }"; prompt="${prompt^}"
+
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/qs-dmenu.XXXXXX") || exit 1
+trap 'rm -rf "$dir"' EXIT
+cat > "$dir/rows"
+mkfifo "$dir/answer"
+
+joined=$(IFS=,; printf '%s' "${flags[*]:-}")
+if ! timeout 2 qs ipc call dmenu run "$prompt" "$dir/rows" "$dir/answer" "$joined" >/dev/null 2>&1; then
+    exec rofi "${orig[@]}" < "$dir/rows"
+fi
+
+# Blocks until the Picker answers (status line, then the answer line).
+{ IFS= read -r status; IFS= read -r answer; } < "$dir/answer"
+[ "$status" = 0 ] || exit 1
+printf '%s\n' "$answer"
