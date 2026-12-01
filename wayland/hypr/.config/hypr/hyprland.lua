@@ -96,6 +96,10 @@ hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "glide"
 hl.animation({ leaf = "border",     enabled = true, speed = 3, bezier = "out" })
 hl.animation({ leaf = "fade",       enabled = true, speed = 3, bezier = "out" })
 hl.animation({ leaf = "layers",     enabled = false })   -- Quickshell animates itself
+-- monitorAdded zooms a (re)connected output from 2x down to 1x. The lid bind
+-- below disables eDP-1 on close, so every lid open counted as a new monitor:
+-- the lock screen came up blown up and shrank back after suspend.
+hl.animation({ leaf = "monitorAdded", enabled = false })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "glide", style = "slide" })
 
 -- 3-finger swipe between workspaces, following the fingers (sway: bindgesture).
