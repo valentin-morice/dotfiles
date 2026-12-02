@@ -49,7 +49,21 @@ Popup {
         command: ["sh", "-c", "ls /sys/class/backlight | head -n1"]
         stdout: StdioCollector { id: blDir }
     }
-    FileView { id: blNow; path: blDir.text ? `/sys/class/backlight/${blDir.text.trim()}/brightness` : ""; blockLoading: true; printErrors: false }
+    // reload() is async: text() straight after it still returns the PREVIOUS
+    // read, which made the slider snap back one poll behind every click. Read
+    // in onLoaded instead, and ignore polls briefly after a slider set so one
+    // can't land before brightnessctl has written.
+    property real brightSetAt: 0
+    FileView {
+        id: blNow
+        path: blDir.text ? `/sys/class/backlight/${blDir.text.trim()}/brightness` : ""
+        printErrors: false
+        onLoaded: {
+            if (Date.now() - root.brightSetAt < 1500) return;
+            const max = parseInt(blMax.text());
+            if (max > 0) root.brightness = parseInt(blNow.text()) / max;
+        }
+    }
     FileView { id: blMax; path: blDir.text ? `/sys/class/backlight/${blDir.text.trim()}/max_brightness` : ""; blockLoading: true; printErrors: false }
     Timer {
         id: brightTimer
@@ -57,11 +71,7 @@ Popup {
         repeat: true
         running: root.open
         triggeredOnStart: true
-        onTriggered: {
-            blNow.reload();
-            const max = parseInt(blMax.text());
-            if (max > 0) root.brightness = parseInt(blNow.text()) / max;
-        }
+        onTriggered: blNow.reload()
     }
 
     // playerctld (the media-key daemon) is itself an MPRIS "player" that only
@@ -143,6 +153,7 @@ Popup {
             onMoved: v => {
                 const pct = Math.max(5, Math.round(v * 100));
                 root.brightness = pct / 100;
+                root.brightSetAt = Date.now();
                 Quickshell.execDetached(["brightnessctl", "-q", "set", pct + "%"]);
             }
         }
