@@ -169,6 +169,7 @@ hl.bind(mod .. " + SHIFT + BackSpace", run("qs ipc call notifications hideToasts
 hl.bind(mod .. " + SHIFT + grave",  run("qs ipc call menu toggle notifications || dunstctl history-pop"))
 hl.bind(mod .. " + SHIFT + X",      run("loginctl lock-session"))
 hl.bind(mod .. " + M",              run(bin .. "toggle-mic-mute"))
+hl.bind(mod .. " + SHIFT + M",      run("qs ipc call meeting toggle || " .. bin .. "meeting-record"))
 hl.bind(mod .. " + O",              run("qs ipc call overview toggle"))   -- Mission Control
 -- $mod+? : Hyprland matches Shift combos by the UNSHIFTED key (its default
 -- config binds SHIFT + 1, not SHIFT + exclam), so slash, not question.

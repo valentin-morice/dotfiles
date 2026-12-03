@@ -17,6 +17,16 @@
 #
 # State lives in $XDG_RUNTIME_DIR/meetnotes/ (pid, dir, started), read by
 # waybar-meeting and sway's idle.sh.
+#
+#   meeting-record                     toggle, sources from the config
+#   meeting-record --mic S --call S    toggle; a START records from these and
+#                                      remembers them (Quickshell's picker)
+#   meeting-record --is-recording      exit 0 while a recorder is running
+#   meeting-record --list              JSON for the picker: usable mics and
+#                                      sink monitors + which to preselect
+#
+# Quickshell's MeetingMenu.qml (bar click, $mod+Shift+m) shows the picker
+# before a start; waybar and the no-Quickshell fallback bind call this bare.
 set -euo pipefail
 
 state="${XDG_RUNTIME_DIR:-/tmp}/meetnotes"
@@ -34,10 +44,8 @@ BITRATE="${BITRATE:-64k}"
 notify() { timeout 5 dunstify -a meetnotes "$@" >/dev/null 2>&1 || true; }
 refresh() { "$HOME/.local/bin/bar-refresh" 13; }
 
-# Serialise toggles: a double-click must not start two recorders or stop one
-# that is still coming up.
-exec 9>"$state/toggle.lock"
-flock -n 9 || exit 0
+# The picker's last choice (persistent, unlike $state): preselected next time.
+last="${XDG_STATE_HOME:-$HOME/.local/state}/meetnotes/last-source"
 
 # Prints the recorder's pid if one is running. Checks comm as well as
 # liveness so a stale pidfile whose pid got reused never gets SIGINTed.
@@ -47,6 +55,62 @@ recorder_pid() {
     [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = ffmpeg ] || return 1
     printf '%s\n' "$pid"
 }
+
+# The picker's data, one JSON object:
+#   mics     [{name, label, bt}]  real inputs; ports pactl reports "not
+#            available" (the empty headset jack) are left out
+#   outputs  [{name, sink, label}] sink monitors, same filter
+#   mic      preselected: last pick > MIC_SOURCE > default source, the first
+#            of those that exists right now
+#   call     last pick if it still exists, else @DEFAULT_MONITOR@
+#   defaultOutput  label of the default sink, for "Default (…)"
+list_sources() {
+    local last_mic="" last_call=""
+    if [ -r "$last" ]; then
+        last_mic=$(sed -n 's/^mic=//p' "$last")
+        last_call=$(sed -n 's/^call=//p' "$last")
+    fi
+    pactl -f json list sources | jq -c \
+        --arg dsrc "$(pactl get-default-source)" --arg dsink "$(pactl get-default-sink)" \
+        --arg lmic "$last_mic" --arg lcall "$last_call" --arg cmic "$MIC_SOURCE" '
+      def usable: (.active_port // null) as $ap
+        | ([.ports[]? | select(.name == $ap) | .availability] | first // "") != "not available";
+      (map(select(.properties["device.class"] != "monitor" and usable)
+           | {name,
+              label: (.properties["device.profile.description"] // .description),
+              bt: (.name | startswith("bluez_"))})) as $mics
+      | (map(select(.properties["device.class"] == "monitor" and usable)
+           | {name, sink: .monitor_source,
+              label: (.properties["device.profile.description"]
+                      // (.description | sub("^Monitor of "; "")))})) as $outs
+      | { mics: $mics,
+          outputs: $outs,
+          mic: ([$lmic, $cmic, $dsrc]
+                | map(select(. as $n | $mics | any(.name == $n)))
+                | first // ($mics[0].name // "")),
+          call: (if ($outs | any(.name == $lcall)) then $lcall else "@DEFAULT_MONITOR@" end),
+          defaultOutput: ([$outs[] | select(.sink == $dsink) | .label] | first // "") }'
+}
+
+usage() {
+    echo "usage: meeting-record [--mic SOURCE] [--call SOURCE] | --is-recording | --list" >&2
+    exit 2
+}
+picked=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        --mic)  [ $# -ge 2 ] || usage; MIC_SOURCE=$2;  picked=1; shift 2 ;;
+        --call) [ $# -ge 2 ] || usage; CALL_SOURCE=$2; picked=1; shift 2 ;;
+        --is-recording) if recorder_pid >/dev/null; then exit 0; else exit 1; fi ;;
+        --list) list_sources; exit ;;
+        *) usage ;;
+    esac
+done
+
+# Serialise toggles: a double-click must not start two recorders or stop one
+# that is still coming up.
+exec 9>"$state/toggle.lock"
+flock -n 9 || exit 0
 
 # --- stop -------------------------------------------------------------------
 if pid=$(recorder_pid); then
@@ -115,6 +179,11 @@ if ! kill -0 "$pid" 2>/dev/null; then
 fi
 
 printf '%s\n' "$pid" > "$state/pid"
+# Remember the picker's choice only once it actually recorded.
+if [ "$picked" = 1 ]; then
+    mkdir -p "${last%/*}"
+    printf 'mic=%s\ncall=%s\n' "$MIC_SOURCE" "$CALL_SOURCE" > "$last.tmp" && mv "$last.tmp" "$last"
+fi
 printf '%s\n' "$dir" > "$state/dir"
 date '+%H:%M' > "$state/started"
 refresh

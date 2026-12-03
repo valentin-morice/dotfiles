@@ -193,10 +193,12 @@ PanelWindow {
                 signalNo: 8
                 onClick: "$HOME/.local/bin/screenrecord"
             }
+            // Idle: the mic picker (MeetingMenu.qml). Recording: stops at once.
             ScriptButton {
                 exec: "$HOME/.local/bin/waybar-meeting"
                 signalNo: 13
-                onClick: "setsid -f $HOME/.local/bin/meeting-record"
+                active: bar.openMenu === "meeting"
+                onClicked: bar.menuRequested("meeting")
             }
 
             BarButton {

@@ -201,6 +201,9 @@ bindsym --locked XF86AudioNext exec playerctl --player=playerctld next
 bindsym --locked XF86AudioPrev exec playerctl --player=playerctld previous
 # Convenience alias for the mic toggle (some keyboards lack XF86AudioMicMute).
 bindsym $mod+m exec ~/.local/bin/toggle-mic-mute
+# Meeting recorder: Quickshell's mic picker (or stop, while recording); bare
+# toggle with the config's sources when Quickshell isn't running.
+bindsym $mod+Shift+m exec "qs ipc call meeting toggle || ~/.local/bin/meeting-record"
 
 ### Window management --------------------------------------------------------
 # Switch straight to a window that requests activation from another workspace,
