@@ -238,7 +238,13 @@ if [ ! -s "$dir/transcript.md" ]; then
     jq -rn --slurpfile me "$tmp/me.json" --slurpfile them "$tmp/them.json" \
         --arg title "$(basename "$dir")" --arg menote "$menote" "$merge" > "$tmp/transcript.md" \
         || fail "couldn't merge the transcripts"
-    grep -q '^\*\*\[' "$tmp/transcript.md" || fail "whisper heard no speech on either channel"
+    # Silence isn't a failure (a call that never got going, a muted test):
+    # say so quietly and stop, keeping the audio.
+    if ! grep -q '^\*\*\[' "$tmp/transcript.md"; then
+        echo "meeting-process: whisper heard no speech on either channel" >&2
+        notify -u low "No speech in the meeting" "Nothing to summarise. Audio kept: $dir"
+        exit 0
+    fi
     mv "$tmp/transcript.md" "$dir/transcript.md"
 fi
 

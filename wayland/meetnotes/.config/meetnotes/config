@@ -16,6 +16,10 @@ CALL_SOURCE="@DEFAULT_MONITOR@"    # what you hear   -> right channel ("Them")
 # no audible cross-channel leak; 48k leaks at about -50 dB) at ~29 MB/hour.
 BITRATE="64k"
 
+# Recordings shorter than this (seconds) are deleted on stop with a "dropped"
+# notice instead of being transcribed: mis-clicks and quick tests.
+MIN_DURATION=30
+
 # whisper.cpp model name (ggml-<name>.bin, fetched on first use into
 # ~/.local/share/meetnotes/models) and language. "auto" detects it per channel
 # from the first 30s, which an echo-only or silent start can get wrong; every

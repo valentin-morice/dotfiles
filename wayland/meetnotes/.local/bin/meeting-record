@@ -39,6 +39,7 @@ OUT_DIR="${OUT_DIR:-$HOME/Videos/Meetings}"
 MIC_SOURCE="${MIC_SOURCE:-default}"
 CALL_SOURCE="${CALL_SOURCE:-@DEFAULT_MONITOR@}"
 BITRATE="${BITRATE:-64k}"
+MIN_DURATION="${MIN_DURATION:-30}"
 
 # Capped: a wedged dunst (the glycin icon-load hang) must not wedge us.
 notify() { timeout 5 dunstify -a meetnotes "$@" >/dev/null 2>&1 || true; }
@@ -120,6 +121,20 @@ if pid=$(recorder_pid); then
     for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
     kill -0 "$pid" 2>/dev/null && kill -TERM "$pid"
     rm -f "$state/pid" "$state/dir" "$state/started"
+
+    # Under MIN_DURATION it's a mis-click or a quick test, not a meeting:
+    # drop it instead of transcribing a few seconds (which only ends in
+    # "no speech"). Removes just what we wrote, so rmdir keeps anything else.
+    # An unreadable length (ffprobe failed) is processed as usual.
+    secs=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$dir/audio.opus" 2>/dev/null || true)
+    secs=${secs%.*}
+    if [[ $secs =~ ^[0-9]+$ ]] && [ "$secs" -lt "$MIN_DURATION" ]; then
+        rm -f "$dir/audio.opus" "$dir/record.log"
+        rmdir "$dir" 2>/dev/null || true
+        notify -u low "Meeting dropped" "Only ${secs}s long (under the ${MIN_DURATION}s minimum), nothing kept."
+        refresh
+        exit 0
+    fi
 
     proc="$HOME/.local/bin/meeting-process"
     if [ -x "$proc" ]; then
