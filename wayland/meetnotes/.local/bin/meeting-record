@@ -125,12 +125,22 @@ exec 9>&-   # recorder is up and registered: let a stop click in from here
 # Catches the dead-DMIC failure (constant ~-0.93 FS DC, no signal) and a
 # fully muted/absent mic: a silent "Me" channel is the one failure that
 # silently ruins the notes, so shout about it now while it can be fixed.
-stats=$(timeout 4 ffmpeg -hide_banner -nostdin -f pulse -name meetnotes-check \
-        -channels 1 -i "$MIC_SOURCE" -t 1 -af astats=metadata=0 -f null - 2>&1 || true)
+#
+# Bluetooth headsets: the default source is WirePlumber's bluez_input
+# loopback, and linking a stream to it switches the card A2DP -> HFP 500 ms
+# later (autoswitch-bluetooth-profile.lua). The source outputs pure zeros
+# (-inf) until the SCO link is up, roughly the first 1-2 s, so measuring the
+# first second flagged every BT headset as dead. Wait that out, then sample
+# 2 s. The headset's own DSP also gates silence down to about -88..-92 dB
+# RMS (measured on a WH-CH720N), so "dead" is only a DC-pinned signal or one
+# below -110 dB: real digital silence, not a quiet room or a noise gate.
+sleep 3
+stats=$(timeout 6 ffmpeg -hide_banner -nostdin -f pulse -name meetnotes-check \
+        -channels 1 -i "$MIC_SOURCE" -t 2 -af astats=metadata=0 -f null - 2>&1 || true)
 dc=$(sed -n 's/.*DC offset: \(-\{0,1\}[0-9.]*\).*/\1/p' <<<"$stats" | head -1)
 rms=$(sed -n 's/.*RMS level dB: \(-\{0,1\}[0-9.inf]*\).*/\1/p' <<<"$stats" | head -1)
 if [ -n "$dc" ] && [ -n "$rms" ]; then
-    if awk -v dc="$dc" -v rms="$rms" 'BEGIN { exit !((dc > 0.5 || dc < -0.5) || rms == "-inf" || rms < -90) }'; then
+    if awk -v dc="$dc" -v rms="$rms" 'BEGIN { exit !((dc > 0.5 || dc < -0.5) || rms == "-inf" || rms < -110) }'; then
         notify -u critical "Microphone looks dead" \
             "DC ${dc}, RMS ${rms} dB. Your side won't be transcribed: check mute / reboot (ACP63 DMIC)."
     fi
