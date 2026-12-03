@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# qs-share-picker — xdg-desktop-portal-hyprland's screen-share picker, drawn by
+# Quickshell (SharePicker.qml) instead of the stock Qt hyprland-share-picker.
+# Wired in ~/.config/hypr/xdph.conf (screencopy:custom_picker_binary).
+#
+# Contract (xdph 1.5): the portal runs us synchronously with the choices in
+# the environment and reads one line from stdout:
+#   XDPH_OUTPUT_SHARING_LIST  <len>:<name>:<x>:<y>:<w>:<h>;…   (logical px)
+#   XDPH_WINDOW_SHARING_LIST  <handle>[HC>]<class>[HT>]<title>[HE>]<hypr addr, decimal>[HA>]…
+#   --allow-token (argv)      echo the "r" flag (restore token allowed)
+#   stdout  [SELECTION]<flags>/screen:<output> | window:<handle> | region:<output>@<x>,<y>,<w>,<h>
+#   no [SELECTION] line = cancelled.
+#
+# Ask once: Electron apps (Vesktop) open TWO portal sessions per share on
+# Wayland: one for desktopCapturer.getSources (thumbnail, torn down at once),
+# then, after the app's own quality dialog, the real one. So a pick is
+# remembered for REUSE_SECONDS and answers the NEXT request once, silently,
+# if what it names still exists. Cancelling forgets it.
+#
+# Falls back to hyprland-share-picker when Quickshell isn't answering.
+set -u
+
+REUSE_SECONDS=60
+
+orig=("$@")
+flag=""
+for a in "$@"; do [ "$a" = --allow-token ] && flag=r; done
+
+state="${XDG_RUNTIME_DIR:-/tmp}/qs-share-picker"
+mkdir -p "$state"
+last="$state/last"
+
+answer() { printf '[SELECTION]%s/%s\n' "$flag" "$1"; }
+
+# Is a remembered selection still offered by this request?
+still_valid() {
+    case $1 in
+        screen:*)  [[ ";${XDPH_OUTPUT_SHARING_LIST:-}" == *":${1#screen:}:"* ]] ;;
+        window:*)  [[ "[HA>]${XDPH_WINDOW_SHARING_LIST:-}" == *"[HA>]${1#window:}[HC>]"* ]] ;;
+        region:*)  out=${1#region:}; [[ ";${XDPH_OUTPUT_SHARING_LIST:-}" == *":${out%%@*}:"* ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+if [ -f "$last" ]; then
+    age=$(( $(date +%s) - $(stat -c %Y "$last") ))
+    sel=$(cat "$last")
+    rm -f "$last"   # once only, whatever happens next
+    if [ "$age" -lt "$REUSE_SECONDS" ] && still_valid "$sel"; then
+        answer "$sel"
+        exit 0
+    fi
+fi
+
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/qs-share-picker.XXXXXX") || exit 1
+trap 'rm -rf "$dir"' EXIT
+printf '%s' "${XDPH_OUTPUT_SHARING_LIST:-}" > "$dir/outputs"
+printf '%s' "${XDPH_WINDOW_SHARING_LIST:-}" > "$dir/windows"
+mkfifo "$dir/answer"
+
+if ! timeout 2 qs ipc call sharepicker run "$dir" >/dev/null 2>&1; then
+    exec hyprland-share-picker "${orig[@]}"
+fi
+
+# Blocks until the picker answers: status line, then the selection.
+{ IFS= read -r status; IFS= read -r sel; } < "$dir/answer"
+[ "$status" = 0 ] || exit 1
+
+if [ "$sel" = region ]; then
+    # The picker has started fading out; let it unmap before slurp grabs the
+    # screen. %X/%Y are output-local, which is what xdph expects.
+    sleep 0.2
+    r=$(slurp -f '%o@%X,%Y,%W,%H') || exit 1
+    sel="region:$r"
+fi
+
+printf '%s\n' "$sel" > "$last"
+answer "$sel"

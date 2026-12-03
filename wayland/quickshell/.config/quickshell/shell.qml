@@ -11,6 +11,7 @@
 //   qs ipc call settings open|toggle wifi|bluetooth   (SettingsWindow.qml)
 //   qs ipc call launcher toggle                ($mod+d)
 //   qs ipc call dmenu run …                    (~/.local/bin/qs-dmenu, the rofi -dmenu drop-in)
+//   qs ipc call sharepicker run <dir>          (~/.local/bin/qs-share-picker, xdph's screen-share picker)
 //   qs ipc call notifications toggleDnd|isDnd|hideToasts|clearAll
 //   qs ipc call osd volume <0-100> <muted>     (~/.local/bin/volume-notify)
 //   qs ipc call osd brightness <0-100>         (~/.local/bin/brightness-notify)
@@ -41,6 +42,11 @@ ShellRoot {
     Picker { id: picker }
     Launcher { id: launcher; picker: picker }
     Dmenu { id: dmenu; picker: picker }
+    SharePicker { id: sharePicker }
+    Variants {
+        model: Quickshell.screens
+        ShareIdentify { picker: sharePicker }
+    }
 
     readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center,
                                     controlcenter: controlCenter, meeting: meeting })
@@ -133,6 +139,11 @@ ShellRoot {
     IpcHandler {
         target: "launcher"
         function toggle(): void { if (picker.open) picker.finish(null, false); else launcher.open(); }
+    }
+
+    IpcHandler {
+        target: "sharepicker"
+        function run(dir: string): void { sharePicker.run(dir) }
     }
 
     IpcHandler {

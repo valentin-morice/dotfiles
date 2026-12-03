@@ -20,6 +20,10 @@ PanelWindow {
     property string title
     property string message: ""
     property int cardWidth: 340
+    // Glide the card's height when the content changes size (SharePicker's
+    // tabs). Only for content built for it: a fillHeight item that absorbs
+    // the difference, everything else pinned, or rows spill out mid-glide.
+    property bool animateHeight: false
     default property alias content: body.data
 
     signal dismissed()
@@ -82,6 +86,10 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: root.cardWidth
                 height: layout.implicitHeight + 2 * 20
+                Behavior on height {
+                    enabled: root.animateHeight && root.progress === 1
+                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                }
                 radius: Theme.radius + 2
                 color: Theme.bg
                 border.width: 1
@@ -112,6 +120,7 @@ PanelWindow {
                     }
 
                     Label {
+                        visible: root.title !== ""      // SharePicker draws its own header
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -134,6 +143,7 @@ PanelWindow {
                     ColumnLayout {
                         id: body
                         Layout.fillWidth: true
+                        Layout.fillHeight: true     // takes the glide's slack
                         spacing: 0
                     }
                 }
