@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
+import Quickshell.Widgets
 
 // Control Centre (macOS style): the everyday toggles, sliders and the media
 // player in one card, opened from the bar's tune icon or
@@ -187,12 +188,14 @@ Popup {
             anchors.margins: 8
             spacing: 10
 
-            Rectangle {
+            // ClippingRectangle, not Rectangle + clip: plain clip cuts to the
+            // square bounding box and ignores radius, so the art kept sharp
+            // corners inside the rounded card.
+            ClippingRectangle {
                 implicitWidth: 48
                 implicitHeight: 48
                 radius: Theme.radiusRow
                 color: Theme.bgSel
-                clip: true
                 Image {
                     anchors.fill: parent
                     source: root.player?.trackArtUrl ?? ""
