@@ -219,10 +219,15 @@ hl.bind(mod .. " + S",             hl.dsp.group.toggle())
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
--- Workspaces 1–8 (5–8 prefer the external monitor, like sway)
+-- Workspaces 1–8: 1–4 live on the laptop panel, 5–8 prefer the external
+-- monitor, like sway's `workspace N output`. The 1–4 pin also steers the
+-- "emptym" picks below (qBittorrent): on the external they skip 1–4.
 for i = 1, 8 do
     hl.bind(mod .. " + " .. i,         hl.dsp.focus({ workspace = i }))
     hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i, follow = false }))
+end
+for i = 1, 4 do
+    hl.workspace_rule({ workspace = tostring(i), monitor = "eDP-1" })
 end
 for i = 5, 8 do
     hl.workspace_rule({ workspace = tostring(i), monitor = "desc:Lenovo Group Limited L24i-4A URHNYW8T" })
@@ -278,6 +283,8 @@ end, locked)
 ---------------------------------------------------------------------------
 -- Window rules (sway: for_window)
 ---------------------------------------------------------------------------
+-- Unlike sway, class/title patterns must match the WHOLE string (RE2
+-- FullMatch), so a prefix needs a trailing ".*" and ^/$ are redundant.
 local function float_center(name, match, w, h)
     local r = { name = name, match = match, float = true, center = true }
     if w then r.size = { w, h } end
@@ -289,20 +296,56 @@ float_center("keybind-help", { class = "^ghostty\\.keybind-help$" }, 1000, 820)
 float_center("qs-settings",  { class = "^org\\.quickshell$", title = "^Settings$" }, 780, 560)
 float_center("polkit",       { class = "^polkit-gnome-authentication-agent-1$" })
 float_center("portal-gtk",   { class = "^xdg-desktop-portal-gtk$" })
-float_center("print-settings", { class = "^system-config-printer$", title = "^Print Settings - " }, 900, 600)
+float_center("print-settings", { class = "^system-config-printer$", title = "^Print Settings - .*" }, 900, 600)
 float_center("gscan2pdf",    { class = "^net\\.sourceforge\\.gscan2pdf$" })
 float_center("chromium-taskmgr", { class = "^chromium-taskmanager$" }, 900, 600)
 float_center("chromium-devtools", { class = "^chromium-devtools$" }, 1200, 800)
+-- Fallback for a chromium started outside wl-relabel (see the sway config).
+float_center("chromium-devtools-title", { class = "^chromium$", title = "^DevTools - .*" }, 1200, 800)
 
-hl.window_rule({ name = "thunderbird-compose", match = { class = "^org\\.mozilla\\.Thunderbird$", title = "^Write:" }, float = true })
+hl.window_rule({ name = "thunderbird-compose", match = { class = "^org\\.mozilla\\.Thunderbird$", title = "^Write:.*" }, float = true })
 hl.window_rule({ name = "browser-popups", match = { class = "^(chromium|firefox)-popup$" }, float = true })
 
--- Picture-in-picture: floating, on every workspace
+-- Picture-in-picture: floating, on every workspace. Chromium has two: the
+-- wl-relabel identity (Wayland) and the XWayland one.
 hl.window_rule({ name = "firefox-pip",  match = { class = "^firefox$", title = "^Picture-in-Picture$" }, float = true, pin = true })
 hl.window_rule({ name = "chromium-pip", match = { class = "^chromium-pip$" }, float = true, pin = true })
+hl.window_rule({ name = "chromium-pip-x11", match = { class = "^Chromium$", title = "^Picture[- ]in[- ]picture.*" }, float = true, pin = true })
 
 -- Keep the screen awake for fullscreen video
 hl.window_rule({ name = "video-awake", match = { class = "^(firefox|chromium|Chromium)$" }, idle_inhibit = "fullscreen" })
 
--- Android emulator floats
+-- Android emulator floats; the phone centred. (sway also re-docked the
+-- toolbar against the phone during boot; not ported.)
 hl.window_rule({ name = "emulator", match = { class = "^Emulator$" }, float = true })
+hl.window_rule({ name = "emulator-phone", match = { class = "^Emulator$", title = "^Android Emulator.*" }, center = true })
+
+-- qBittorrent. The main window's title always contains "qBittorrent v<ver>"
+-- (speeds may prefix it), already at map time; every other qBittorrent window
+-- shares its class, so the title tells them apart.
+--
+-- Main window: on a workspace of its own, like mpv-workspace does for videos.
+-- "emptym" is the first empty workspace this monitor may use, so 1–4 on the
+-- panel and 5–8 on the external (the workspace rules above); the current one
+-- if it's already empty. The rule re-fires on every map, so restoring it from
+-- the tray also lands on a free workspace.
+local qbt = "^org\\.qbittorrent\\.qBittorrent$"
+local qbtMain = ".*qBittorrent v[0-9].*"
+hl.window_rule({ name = "qbt-main", match = { class = qbt, title = qbtMain }, workspace = "emptym" })
+-- The add-torrent dialog (magnet/.torrent from the browser) is parentless, so
+-- it would tile wherever you are: float it, and send it to the main window's
+-- workspace, focused. With qBittorrent in the tray there's no main window, and
+-- it just floats where you are.
+hl.window_rule({ name = "qbt-dialogs", match = { class = qbt, title = "negative:" .. qbtMain }, float = true })
+hl.on("window.open", function(w)
+    if w.class ~= "org.qbittorrent.qBittorrent" or w.title:find("qBittorrent v%d") then return end
+    for _, main in ipairs(hl.get_windows({ mapped = true })) do
+        local ws = main.workspace
+        if main.class == w.class and main.title:find("qBittorrent v%d") and ws
+            and not ws.special and not (w.workspace and w.workspace.id == ws.id) then
+            hl.dispatch(hl.dsp.window.move({ workspace = ws.id, window = w }))
+            hl.dispatch(hl.dsp.focus({ window = w }))
+            return
+        end
+    end
+end)
