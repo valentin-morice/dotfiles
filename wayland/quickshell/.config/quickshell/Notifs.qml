@@ -40,6 +40,15 @@ Singleton {
         id: persist
         reloadableId: "notifs"
         property bool dnd: false
+        // `times` as JSON, so a config reload keeps the centre's order.
+        property string times: "{}"
+    }
+
+    function setTime(id, ms) {
+        const t = Object.assign({}, times);
+        if (ms === undefined) delete t[id]; else t[id] = ms;
+        times = t;
+        persist.times = JSON.stringify(t);
     }
 
     function setDnd(on) {
@@ -107,9 +116,23 @@ Singleton {
 
         onNotification: n => {
             n.tracked = true;
-            const t = Object.assign({}, root.times);
-            t[n.id] = Date.now();
-            root.times = t;
+            n.closed.connect(() => {
+                root.removePopup(n);
+                root.setTime(n.id);
+            });
+
+            // keepOnReload re-emits every notification still held after a
+            // config reload, flagged lastGeneration. They're already in the
+            // centre: restore their arrival time, never toast them again (a
+            // critical one, which never times out, popped up on every reload).
+            if (n.lastGeneration) {
+                let saved;
+                try { saved = JSON.parse(persist.times)[n.id]; } catch (e) {}
+                root.setTime(n.id, saved ?? 0);
+                return;
+            }
+
+            root.setTime(n.id, Date.now());
 
             // Same tag replaces the previous one (status toasts updating).
             const tag = root.tagOf(n);
@@ -117,13 +140,6 @@ Singleton {
                 for (const m of trackedNotifications.values.slice())
                     if (m !== n && root.tagOf(m) === tag) m.dismiss();
             }
-
-            n.closed.connect(() => {
-                root.removePopup(n);
-                const t2 = Object.assign({}, root.times);
-                delete t2[n.id];
-                root.times = t2;
-            });
 
             if (!root.dnd || n.urgency === NotificationUrgency.Critical)
                 root.popups = [n, ...root.popups.filter(p => p !== n)];
