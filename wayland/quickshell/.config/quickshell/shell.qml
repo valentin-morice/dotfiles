@@ -20,6 +20,8 @@
 //
 // Only one menu is open at a time; opening one closes the other. The Wi-Fi
 // password dialog is its own window (PasswordDialog.qml), opened by the menu.
+// Tray items' context menus (TrayMenu.qml) count as one more menu, opened by
+// the bar only.
 
 import QtQuick
 import Quickshell
@@ -39,6 +41,7 @@ ShellRoot {
     NotificationCenter { id: center }
     ControlCenter { id: controlCenter; onOpenMenu: name => shell.toggleMenu(name) }
     MeetingMenu { id: meeting; onOpenRequested: shell.openOnly("meeting") }
+    TrayMenu { id: trayMenu }
     Overview { id: overview }
     Picker { id: picker }
     Launcher { id: launcher; picker: picker }
@@ -60,6 +63,11 @@ ShellRoot {
                                      : controlCenter.open ? "controlcenter"
                                      : meeting.open ? "meeting" : ""
 
+    function closeMenus() {
+        for (const k in menus) menus[k].open = false;
+        trayMenu.close();
+    }
+
     function toggleMenu(name) {
         const m = menus[name];
         if (!m) { console.warn(`menu: unknown "${name}"`); return; }
@@ -67,20 +75,29 @@ ShellRoot {
         // asks meeting-record first and calls openOnly() back if idle.
         if (name === "meeting" && !m.open) { meeting.activate(); return; }
         const willOpen = !m.open;
-        for (const k in menus) menus[k].open = false;
+        closeMenus();
         m.open = willOpen;
     }
 
     function openOnly(name) {
-        for (const k in menus) menus[k].open = false;
+        closeMenus();
         menus[name].open = true;
     }
 
     Variants {
         model: Quickshell.screens
         Bar {
+            id: bar
             openMenu: shell.openMenu
+            // From the click, not from when the card appears: the entries
+            // take a moment to arrive, and the icon's highlight would drop
+            // back to plain hover in between (a visible blink).
+            openTrayItem: trayMenu.open || trayMenu.pending ? trayMenu.item : null
             onMenuRequested: name => shell.toggleMenu(name)
+            onTrayMenuRequested: (item, x) => {
+                shell.closeMenus();
+                trayMenu.show(item, x, bar.modelData);
+            }
         }
     }
 
@@ -99,9 +116,7 @@ ShellRoot {
 
         function toggle(name: string): void { shell.toggleMenu(name) }
 
-        function close(): void {
-            for (const k in shell.menus) shell.menus[k].open = false;
-        }
+        function close(): void { shell.closeMenus() }
     }
 
     IpcHandler {

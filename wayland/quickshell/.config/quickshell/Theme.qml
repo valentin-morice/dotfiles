@@ -50,6 +50,15 @@ Singleton {
     readonly property int radius: 12       // card
     readonly property int radiusRow: 8     // rows, fields, buttons
 
+    // Motion: how things arrive and leave (Reveal.qml; the toasts use these
+    // directly). Out-curves both ways: an exit that eases IN barely changes
+    // for its first frames, lands the whole fade in the last two or three, and
+    // is cut off still visible when the window goes.
+    readonly property int enterMs: 180
+    readonly property int exitMs: 180
+    readonly property int enterCurve: Easing.OutCubic
+    readonly property int exitCurve: Easing.OutQuad
+
     FileView {
         path: Quickshell.shellPath("palette.json")
         watchChanges: true

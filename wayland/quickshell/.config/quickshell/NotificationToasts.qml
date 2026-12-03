@@ -5,9 +5,9 @@ import Quickshell.Services.Notifications
 import Quickshell.Wayland
 
 // Toast stack under the bar's right end (where the menus open), newest on
-// top. Same motion as the menus and the OSD: a toast fades in dropping 8px
-// into place and leaves fading while lifting 8px; the rest glide to close
-// the gap.
+// top. Same motion as the menus and the OSD (Theme's enter/exit numbers): a
+// toast fades in dropping 8px into place and leaves fading while lifting 8px;
+// the rest glide to close the gap.
 //
 // The window spans the full screen height and never resizes: sizing it to
 // the list shrank it the instant a toast was removed, clipping the toast
@@ -43,15 +43,24 @@ PanelWindow {
         // `lift` is the delegate's vertical offset (see its Translate), so
         // enter/leave can slide without fighting the layout's own y.
         add: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "lift"; from: -8; to: 0; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Theme.enterCurve }
+            NumberAnimation { property: "lift"; from: -8; to: 0; duration: Theme.enterMs; easing.type: Theme.enterCurve }
         }
         remove: Transition {
-            NumberAnimation { property: "opacity"; to: 0; duration: 140; easing.type: Easing.InCubic }
-            NumberAnimation { property: "lift"; to: -8; duration: 140; easing.type: Easing.InCubic }
+            NumberAnimation { property: "opacity"; to: 0; duration: Theme.exitMs; easing.type: Theme.exitCurve }
+            NumberAnimation { property: "lift"; to: -8; duration: Theme.exitMs; easing.type: Theme.exitCurve }
         }
         displaced: Transition {
             NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+        }
+        // The toasts under one that's leaving wait until it has mostly faded.
+        // Gliding up at once, they moved into its space while it was still
+        // showing, and the overlap cut it in two.
+        removeDisplaced: Transition {
+            SequentialAnimation {
+                PauseAnimation { duration: Theme.exitMs * 0.6 }
+                NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+            }
         }
 
         delegate: Item {
@@ -61,6 +70,11 @@ PanelWindow {
             transform: Translate { y: toast.lift }
             width: ListView.view.width
             height: card.implicitHeight
+            // One image while fading, like Sheet.qml; the wider rect keeps the
+            // shadow, which reaches outside the toast's own bounds.
+            layer.enabled: opacity < 1
+            layer.smooth: true
+            layer.sourceRect: Qt.rect(-32, -32, width + 64, height + 64)
 
             MultiEffect {
                 source: card

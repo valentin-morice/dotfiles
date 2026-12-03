@@ -29,16 +29,10 @@ PanelWindow {
     signal dismissed()
     signal hidden()     // the fade-out finished; reset state here
 
-    property real progress: open ? 1 : 0
-    Behavior on progress {
-        NumberAnimation {
-            duration: root.open ? 180 : 120
-            easing.type: root.open ? Easing.OutCubic : Easing.InCubic
-        }
-    }
-    onProgressChanged: if (progress === 0 && !open) hidden()
+    Reveal { id: reveal; open: root.open; onFinished: root.hidden() }
+    readonly property real progress: reveal.progress
 
-    visible: open || progress > 0
+    visible: reveal.visible
     screen: Compositor.focusedScreen
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
@@ -65,9 +59,8 @@ PanelWindow {
         focus: true
         Keys.onEscapePressed: root.dismissed()
 
-        Item {
-            anchors.fill: parent
-            opacity: root.progress
+        Sheet {
+            progress: root.progress
             scale: 0.96 + 0.04 * root.progress
 
             MultiEffect {

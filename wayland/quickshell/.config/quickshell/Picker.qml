@@ -94,13 +94,11 @@ PanelWindow {
 
     onQueryChanged: list.currentIndex = 0
 
-    // Same motion language as the menus: fade + scale in.
-    property real progress: open ? 1 : 0
-    Behavior on progress {
-        NumberAnimation { duration: root.open ? 160 : 110; easing.type: root.open ? Easing.OutCubic : Easing.InCubic }
-    }
+    // Same motion as the menus (Reveal.qml), scaling in instead of sliding.
+    Reveal { id: reveal; open: root.open; enterMs: 160 }
+    readonly property real progress: reveal.progress
 
-    visible: open || progress > 0
+    visible: reveal.visible
     screen: Compositor.focusedScreen
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
@@ -120,9 +118,8 @@ PanelWindow {
         }
     }
 
-    Item {
-        anchors.fill: parent
-        opacity: root.progress
+    Sheet {
+        progress: root.progress
         scale: 0.97 + 0.03 * root.progress
 
         MultiEffect {

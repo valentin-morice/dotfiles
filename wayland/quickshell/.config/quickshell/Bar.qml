@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Bluetooth
+import Quickshell.Networking
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import Quickshell.Wayland
@@ -8,12 +10,13 @@ import Quickshell.Wayland
 // The menubar, macOS style, one per screen. Replaces waybar once switched on
 // (BarState; `qs ipc call bar enable|disable`).
 //
-//   [1][2]  Ghostty                       tray  ● ✉ ☕ 🔋  ⚙  Mon 30 Nov  13:44
+//   [1][2]  Ghostty                   tray  ● ✉ ☕ ✱ 📶 🔋  ⚙  Mon 30 Nov  13:44
 //
 // Left: this output's workspaces (waybar-style blocks) and the focused app's
-// name. Right: the tray, then only what signals something (recording, meeting,
-// DND, mail, keep-awake, battery), the Control Centre (⚙: Wi-Fi, Bluetooth,
-// VPN, night light, power profile, volume, brightness, media live there), and
+// name. Right: the tray, then what signals something (recording, meeting,
+// DND, mail, keep-awake), Bluetooth and Wi-Fi with their menus, battery, the
+// Control Centre (⚙: VPN, night light, power profile, volume, brightness and
+// media live there, next to Wi-Fi and Bluetooth toggles), and
 // the date/time (click: the notification centre). Native modules read
 // Quickshell services directly; the custom ones run the old waybar scripts
 // unchanged (ScriptButton).
@@ -22,7 +25,9 @@ PanelWindow {
 
     required property ShellScreen modelData
     property string openMenu: ""        // highlights the item whose menu is open
+    property SystemTrayItem openTrayItem: null   // same, for a tray item's menu
     signal menuRequested(string name)
+    signal trayMenuRequested(SystemTrayItem item, real x)   // x: the icon's left edge
 
     screen: modelData
     visible: BarState.enabled
@@ -153,19 +158,17 @@ PanelWindow {
                     id: trayItem
                     required property SystemTrayItem modelData
                     image: modelData.icon
-                    tooltip: modelData.tooltipTitle || modelData.title || ""
-                    onClicked: modelData.onlyMenu && modelData.hasMenu ? menu.open() : modelData.activate()
-                    onRightClicked: if (modelData.hasMenu) menu.open()
+                    active: bar.openTrayItem === modelData
+                    onClicked: modelData.onlyMenu && modelData.hasMenu ? showMenu() : modelData.activate()
+                    onRightClicked: showMenu()
                     onMiddleClicked: modelData.secondaryActivate()
                     onScrolled: up => modelData.scroll(up ? 1 : -1, false)
 
-                    QsMenuAnchor {
-                        id: menu
-                        menu: trayItem.modelData.menu
-                        anchor.item: trayItem
-                        anchor.edges: Edges.Bottom
-                        anchor.gravity: Edges.Bottom
-                        anchor.margins.top: 6
+                    // TrayMenu.qml, owned by the shell like the other menus.
+                    // The bar spans the output, so window x = screen x.
+                    function showMenu() {
+                        if (modelData.hasMenu)
+                            bar.trayMenuRequested(modelData, trayItem.mapToItem(null, 0, 0).x);
                     }
                 }
             }
@@ -223,6 +226,33 @@ PanelWindow {
                     window: bar
                     enabled: BarState.inhibitIdle && bar.visible
                 }
+            }
+
+            // Bluetooth: its menu (BluetoothMenu.qml).
+            BarButton {
+                readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+                readonly property BluetoothDevice connected:
+                    (adapter?.devices.values ?? []).find(d => d.connected) ?? null
+                visible: adapter !== null
+                icon: !adapter?.enabled ? "bluetooth_disabled" : connected ? "bluetooth_connected" : "bluetooth"
+                tooltip: !adapter?.enabled ? "Bluetooth: Off" : connected ? `Bluetooth: ${connected.name}` : "Bluetooth: On"
+                active: bar.openMenu === "bluetooth"
+                onClicked: bar.menuRequested("bluetooth")
+            }
+
+            // Network: the Wi-Fi menu (WifiMenu.qml). A wired link wins the icon.
+            BarButton {
+                readonly property var wifiDev: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+                readonly property var wired: Networking.devices.values.find(d => d.type === DeviceType.Wired && d.connected) ?? null
+                readonly property var net: (wifiDev?.networks.values ?? []).find(n => n.connected) ?? null
+                icon: wired ? "lan"
+                    : net ? Devices.wifiIcon(net)
+                    : Networking.wifiEnabled ? "signal_wifi_bad" : "signal_wifi_off"
+                tooltip: wired ? `Network: ${wired.name}`
+                       : net ? `Network: ${net.name} (${Devices.signalPercent(net)}%)`
+                       : Networking.wifiEnabled ? "Network: Disconnected" : "Wi-Fi: Off"
+                active: bar.openMenu === "wifi"
+                onClicked: bar.menuRequested("wifi")
             }
 
             // Battery, with the charge-cap rule from waybar: plugged in and

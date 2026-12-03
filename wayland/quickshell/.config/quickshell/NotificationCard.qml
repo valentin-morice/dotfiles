@@ -16,15 +16,43 @@ Rectangle {
     signal bodyClicked()
     signal rightClicked()
 
-    readonly property bool critical: notification?.urgency === NotificationUrgency.Critical
-    readonly property var buttons: Array.from(notification?.actions ?? [])
-        .filter(a => a.identifier !== "default" && a.text !== "")
-    readonly property var progress: notification?.hints?.value
+    // What the card shows is a copy of the notification's fields, kept once
+    // it is gone. A notification that is expired, dismissed or closed by its
+    // app is destroyed on the spot, while its toast is still fading out: bound
+    // straight to it, the card lost its text and buttons and shrank mid-exit.
+    readonly property var live: {
+        const n = notification;
+        if (!n) return null;
+        return {
+            title: n.summary || n.appName || "",
+            // StyledText treats a plain newline as a space (HTML rules), but
+            // notification bodies use \n for line breaks; dunst kept them.
+            // Turn them into <br> so multi-line bodies stay multi-line.
+            body: (n.body ?? "").replace(/\r?\n/g, "<br>"),
+            critical: n.urgency === NotificationUrgency.Critical,
+            icon: iconFor(n),
+            progress: n.hints?.value,
+        };
+    }
+    property var shown: ({ title: "", body: "", critical: false, icon: "", progress: undefined })
+    onLiveChanged: if (live) shown = live
+
+    // The action buttons, kept the same way (on their own, so a progress
+    // update doesn't rebuild them): [{ text, action }].
+    readonly property var liveButtons: notification
+        ? Array.from(notification.actions ?? [])
+              .filter(a => a.identifier !== "default" && a.text !== "")
+              .map(a => ({ text: a.text, action: a }))
+        : null
+    property var buttons: []
+    onLiveButtonsChanged: if (liveButtons) buttons = liveButtons
+
+    readonly property bool critical: shown.critical
+    readonly property var progress: shown.progress
+    readonly property string iconSource: shown.icon
 
     // image > app icon (path or theme name) > Material fallback glyph.
-    readonly property string iconSource: {
-        const n = notification;
-        if (!n) return "";
+    function iconFor(n) {
         if (n.image) return n.image;
         const ic = n.appIcon ?? "";
         if (ic === "") return "";
@@ -98,7 +126,7 @@ Rectangle {
                 spacing: 8
                 Label {
                     Layout.fillWidth: true
-                    text: root.notification?.summary || root.notification?.appName || ""
+                    text: root.shown.title
                     color: Theme.fg
                     font.weight: Font.Bold
                 }
@@ -148,10 +176,7 @@ Rectangle {
             Label {
                 Layout.fillWidth: true
                 visible: text !== ""
-                // StyledText treats a plain newline as a space (HTML rules),
-                // but notification bodies use \n for line breaks; dunst kept
-                // them. Turn them into <br> so multi-line bodies stay multi-line.
-                text: (root.notification?.body ?? "").replace(/\r?\n/g, "<br>")
+                text: root.shown.body
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
                 maximumLineCount: root.toast ? 4 : 3
@@ -189,7 +214,8 @@ Rectangle {
                         Layout.preferredWidth: 1
                         implicitHeight: 28
                         text: modelData.text
-                        onClicked: Notifs.invoke(root.notification, modelData)
+                        // Nothing left to act on once the notification is gone.
+                        onClicked: if (root.notification) Notifs.invoke(root.notification, modelData.action)
                     }
                 }
             }

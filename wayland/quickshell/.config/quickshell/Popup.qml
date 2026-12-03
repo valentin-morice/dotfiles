@@ -22,6 +22,8 @@ PanelWindow {
     property bool open: false
     property string title
     property int cardWidth: 320
+    property real rightInset: 8           // card's gap to the right screen edge
+    property bool dim: true               // darken the screen behind the card
     readonly property int pad: 6          // card inner padding; height math uses it too
     property Item header: null            // right-aligned item in the title row
     property string footerText: ""        // "Bluetooth Settings…" ("" = none)
@@ -32,25 +34,18 @@ PanelWindow {
     signal footerClicked()
 
     onOpenChanged: if (open) shown()
+
+    // 0 = closed, 1 = open (Reveal.qml). Every enter/exit effect hangs off this
+    // one value: the backdrop fades, the card fades and slides down a few px.
+    // The window stays mapped until the fade-out has played.
+    //
     // Menus reset their state on hidden() (collapse sections, clear the
     // password field, stop scanning). Doing that the moment `open` drops would
     // reshape the card while it's still fading out, so wait for the fade.
-    onProgressChanged: if (progress === 0 && !open) hidden()
+    Reveal { id: reveal; open: root.open; onFinished: root.hidden() }
+    readonly property real progress: reveal.progress
 
-    // 0 = closed, 1 = open. Every enter/exit effect hangs off this one value:
-    // the backdrop fades, the card fades and slides down a few px. The window
-    // stays mapped until the fade-out finishes (visible while progress > 0).
-    property real progress: open ? 1 : 0
-    Behavior on progress {
-        NumberAnimation {
-            // Ease out on the way in (quick start, soft landing), a touch
-            // faster with ease-in on the way out — macOS menu feel.
-            duration: root.open ? 180 : 120
-            easing.type: root.open ? Easing.OutCubic : Easing.InCubic
-        }
-    }
-
-    visible: open || progress > 0
+    visible: reveal.visible
     screen: Compositor.focusedScreen
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
@@ -66,7 +61,8 @@ PanelWindow {
     Rectangle {
         id: backdrop
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.35)
+        // Undimmed, it's still there to catch the click outside.
+        color: root.dim ? Qt.rgba(0, 0, 0, 0.35) : "transparent"
         opacity: root.progress
         TapHandler {
             onTapped: eventPoint => {
@@ -81,12 +77,10 @@ PanelWindow {
         focus: true
         Keys.onEscapePressed: root.open = false
 
-        // Card + its shadow move as one: fade with progress and slide down
-        // 8px into place (and back up on close).
-        Item {
-            id: sheet
-            anchors.fill: parent
-            opacity: root.progress
+        // Card + its shadow move as one (Sheet.qml): fade with progress and
+        // slide down 8px into place (and back up on close).
+        Sheet {
+            progress: root.progress
             transform: Translate { y: -8 * (1 - root.progress) }
 
             // Soft drop shadow drawn inside our own surface (a plain shadow, not
@@ -104,11 +98,12 @@ PanelWindow {
 
             Rectangle {
                 id: card
-                // 32px visible bar + 8px gap; 8px in from the right edge.
+                // 32px visible bar + 8px gap; 8px in from the right edge
+                // (the tray menu moves it under its icon).
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.topMargin: Compositor.topInset   // under the bar, or 8px over fullscreen
-                anchors.rightMargin: 8
+                anchors.rightMargin: root.rightInset
                 width: root.cardWidth
                 height: Math.min(layout.implicitHeight + 2 * root.pad, parent.height - 56)
             // Grow/shrink smoothly when the content changes (section expanded,

@@ -50,16 +50,11 @@ PanelWindow {
 
     Timer { id: hideTimer; interval: 1500; onTriggered: root.open = false }
 
-    // Same motion as Popup: fade + 8px slide, window mapped until fade-out ends.
-    property real progress: open ? 1 : 0
-    Behavior on progress {
-        NumberAnimation {
-            duration: root.open ? 180 : 160
-            easing.type: root.open ? Easing.OutCubic : Easing.InCubic
-        }
-    }
+    // Same motion as Popup: fade + 8px slide (Reveal.qml, Sheet.qml).
+    Reveal { id: reveal; open: root.open }
+    readonly property real progress: reveal.progress
 
-    visible: open || progress > 0
+    visible: reveal.visible
     screen: Compositor.focusedScreen
     color: "transparent"
     // A strip across the top, tall enough for the card + its shadow. The empty
@@ -73,9 +68,8 @@ PanelWindow {
     WlrLayershell.namespace: "qs-osd"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    Item {
-        anchors.fill: parent
-        opacity: root.progress
+    Sheet {
+        progress: root.progress
         transform: Translate { y: -8 * (1 - root.progress) }
 
         MultiEffect {

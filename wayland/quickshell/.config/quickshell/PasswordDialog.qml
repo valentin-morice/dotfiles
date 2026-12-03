@@ -113,18 +113,16 @@ PanelWindow {
         }
     }
 
-    // Same motion language as Popup: one progress value, window mapped until
-    // the fade-out ends. A dialog scales in slightly instead of sliding.
-    property real progress: open ? 1 : 0
-    Behavior on progress {
-        NumberAnimation {
-            duration: root.open ? 180 : 120
-            easing.type: root.open ? Easing.OutCubic : Easing.InCubic
-        }
+    // Same motion as Popup (Reveal.qml); a dialog scales in slightly instead
+    // of sliding. Its state is cleared only once the fade-out has played.
+    Reveal {
+        id: reveal
+        open: root.open
+        onFinished: { field.text = ""; root.error = ""; root.network = null; }
     }
-    onProgressChanged: if (progress === 0 && !open) { field.text = ""; error = ""; network = null; }
+    readonly property real progress: reveal.progress
 
-    visible: open || progress > 0
+    visible: reveal.visible
     screen: Compositor.focusedScreen
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
@@ -151,9 +149,8 @@ PanelWindow {
         focus: true
         Keys.onEscapePressed: root.cancel()
 
-        Item {
-            anchors.fill: parent
-            opacity: root.progress
+        Sheet {
+            progress: root.progress
             scale: 0.96 + 0.04 * root.progress
 
             MultiEffect {

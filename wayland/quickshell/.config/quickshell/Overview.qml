@@ -120,13 +120,16 @@ PanelWindow {
         return out;
     }
 
-    property real progress: open ? 1 : 0
-    Behavior on progress {
-        NumberAnimation { duration: root.open ? 220 : 160; easing.type: root.open ? Easing.OutCubic : Easing.InCubic }
+    // Reveal.qml; a queued dispatch (closeThen) runs once the exit has played.
+    Reveal {
+        id: reveal
+        open: root.open
+        enterMs: 220
+        onFinished: if (root.pending !== "") { root.hypr(root.pending); root.pending = ""; }
     }
-    onProgressChanged: if (progress === 0 && !open && pending !== "") { hypr(pending); pending = ""; }
+    readonly property real progress: reveal.progress
 
-    visible: open || progress > 0
+    visible: reveal.visible
     screen: Compositor.focusedScreen
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
@@ -147,6 +150,9 @@ PanelWindow {
         focus: true
         opacity: root.progress
         scale: 0.94 + 0.06 * root.progress
+        // One image while in motion, like Sheet.qml (which can't take focus).
+        layer.enabled: root.progress < 1
+        layer.smooth: true
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Escape) { root.open = false; e.accepted = true; }
             else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_9) { root.focusWorkspace(e.key - Qt.Key_0); e.accepted = true; }
