@@ -105,7 +105,7 @@ SCRATCHPAD
   Mod+minus          show / cycle back
 
 SCREENSHOTS & REC
-  Print              region shot
+  Print              screenshot (pick)
   Shift+Print        whole screen
   Ctrl+Print         active monitor
   Mod+Shift+Print    focused window

@@ -189,7 +189,7 @@ hl.bind("XF86AudioNext", run("playerctl --player=playerctld next"),       locked
 hl.bind("XF86AudioPrev", run("playerctl --player=playerctld previous"),   locked)
 
 -- Screenshots / recording
-hl.bind("Print",                 run(bin .. "screenshot region"))
+hl.bind("Print",                 run(bin .. "screenshot ui"))     -- GNOME-style (Quickshell)
 hl.bind("SHIFT + Print",         run(bin .. "screenshot full"))
 hl.bind("CTRL + Print",          run(bin .. "screenshot output"))
 hl.bind(mod .. " + SHIFT + Print", run(bin .. "screenshot window"))

@@ -12,6 +12,7 @@
 //   qs ipc call launcher toggle                ($mod+d)
 //   qs ipc call dmenu run …                    (~/.local/bin/qs-dmenu, the rofi -dmenu drop-in)
 //   qs ipc call sharepicker run <dir>          (~/.local/bin/qs-share-picker, xdph's screen-share picker)
+//   qs ipc call screenshot open <dir>          (~/.local/bin/screenshot ui, Print: GNOME-style capture)
 //   qs ipc call notifications toggleDnd|isDnd|hideToasts|clearAll
 //   qs ipc call osd volume <0-100> <muted>     (~/.local/bin/volume-notify)
 //   qs ipc call osd brightness <0-100>         (~/.local/bin/brightness-notify)
@@ -43,6 +44,7 @@ ShellRoot {
     Launcher { id: launcher; picker: picker }
     Dmenu { id: dmenu; picker: picker }
     SharePicker { id: sharePicker }
+    Screenshot { id: screenshot }
     Variants {
         model: Quickshell.screens
         ShareIdentify { picker: sharePicker }
@@ -139,6 +141,11 @@ ShellRoot {
     IpcHandler {
         target: "launcher"
         function toggle(): void { if (picker.open) picker.finish(null, false); else launcher.open(); }
+    }
+
+    IpcHandler {
+        target: "screenshot"
+        function open(dir: string): void { screenshot.run(dir) }
     }
 
     IpcHandler {
