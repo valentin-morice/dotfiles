@@ -1,47 +1,81 @@
 import QtQuick
 
 // Segmented control ("Automatic | Manual"), macOS style: a sunken track with
-// the selected segment raised. `current` is the selected index; selecting
-// emits selected(index). The owner sets `current` (same pattern as Toggle).
+// a raised thumb that slides to the selected segment. `current` is the
+// selected index; selecting emits selected(index). The owner sets `current`
+// (same pattern as Toggle).
+//
+// Even 3px inset all round, equal-width segments (sized to the longest
+// label), and one font weight for every label: switching never shifts text.
 Rectangle {
     id: root
     property var options: []
     property int current: 0
     signal selected(int index)
 
-    implicitWidth: row.implicitWidth + 4
-    implicitHeight: 28
+    readonly property int inset: 3
+    readonly property real segWidth: {
+        let w = 64;
+        for (let i = 0; i < measure.count; i++)
+            w = Math.max(w, measure.itemAt(i)?.implicitWidth ?? 0);
+        return Math.ceil(w + 28);
+    }
+
+    implicitWidth: options.length * segWidth + 2 * inset
+    implicitHeight: 30
     radius: Theme.radiusRow
-    color: Theme.bg
-    border.width: 1
-    border.color: Theme.borderSoft
+    color: Theme.bgSel
+
+    // Label widths, for segWidth (never shown).
+    Repeater {
+        id: measure
+        model: root.options
+        delegate: Label {
+            required property string modelData
+            visible: false
+            text: modelData
+            px: Theme.textSmall
+            font.weight: Font.Medium
+        }
+    }
+
+    // The raised thumb, sliding under the labels.
+    Rectangle {
+        x: root.inset + root.current * root.segWidth
+        y: root.inset
+        width: root.segWidth
+        height: root.height - 2 * root.inset
+        radius: root.radius - root.inset
+        color: Theme.bg
+        border.width: 1
+        border.color: Theme.borderSoft
+        visible: root.options.length > 0
+        Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+    }
 
     Row {
-        id: row
-        anchors.centerIn: parent
+        x: root.inset
+        y: root.inset
         spacing: 0
 
         Repeater {
             model: root.options
-            delegate: Rectangle {
+            delegate: Item {
                 id: seg
                 required property string modelData
                 required property int index
                 readonly property bool on: root.current === index
 
-                implicitWidth: Math.max(72, text.implicitWidth + 24)
-                implicitHeight: 24
-                radius: Theme.radiusRow - 2
-                color: on ? Theme.bgHover : area.containsMouse ? Theme.bgSel : "transparent"
-                Behavior on color { ColorAnimation { duration: 120 } }
+                width: root.segWidth
+                height: root.height - 2 * root.inset
 
                 Label {
-                    id: text
                     anchors.centerIn: parent
                     text: seg.modelData
-                    color: seg.on ? Theme.fg : Theme.muted
                     px: Theme.textSmall
-                    font.weight: seg.on ? Font.DemiBold : Font.Normal
+                    font.weight: Font.Medium
+                    color: seg.on ? Theme.fg : area.containsMouse ? Theme.fgSoft : Theme.muted
+                    Behavior on color { ColorAnimation { duration: 150 } }
                 }
 
                 MouseArea {
