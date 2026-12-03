@@ -96,9 +96,7 @@ hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "glide"
 hl.animation({ leaf = "border",     enabled = true, speed = 3, bezier = "out" })
 hl.animation({ leaf = "fade",       enabled = true, speed = 3, bezier = "out" })
 hl.animation({ leaf = "layers",     enabled = false })   -- Quickshell animates itself
--- monitorAdded zooms a (re)connected output from 2x down to 1x. The lid bind
--- below disables eDP-1 on close, so every lid open counted as a new monitor:
--- the lock screen came up blown up and shrank back after suspend.
+-- monitorAdded zooms a newly connected output from 2x down to 1x (docking).
 hl.animation({ leaf = "monitorAdded", enabled = false })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "glide", style = "slide" })
 
@@ -270,15 +268,14 @@ hl.define_submap("resize", function()
     hl.bind(mod .. " + R", hl.dsp.submap("reset"))
 end)
 
--- Laptop lid: panel off while closed, keyboard backlight with it (sway: bindswitch)
-hl.bind("switch:on:Lid Switch", function()
-    hl.monitor({ output = "eDP-1", disabled = true })
-    hl.dispatch(hl.dsp.exec_cmd(bin .. "kbd-backlight-lid close"))
-end, locked)
-hl.bind("switch:off:Lid Switch", function()
-    hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1 })
-    hl.dispatch(hl.dsp.exec_cmd(bin .. "kbd-backlight-lid open"))
-end, locked)
+-- Laptop lid: keyboard backlight off while closed (sway: bindswitch).
+-- No hl.monitor() here. kanshi's last applied layout (`eDP-1 enable`) wins
+-- over a rule's `disabled`, so the panel never went off; the scale-less rule
+-- only re-applied eDP-1 at auto scale (1.5) on close, and open set it back to
+-- 1: the lock screen and windows came up big, flashed and shrank. Undocked,
+-- logind suspends on lid close anyway.
+hl.bind("switch:on:Lid Switch",  run(bin .. "kbd-backlight-lid close"), locked)
+hl.bind("switch:off:Lid Switch", run(bin .. "kbd-backlight-lid open"),  locked)
 
 ---------------------------------------------------------------------------
 -- Window rules (sway: for_window)
