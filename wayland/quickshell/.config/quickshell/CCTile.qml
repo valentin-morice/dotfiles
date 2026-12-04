@@ -37,35 +37,12 @@ Rectangle {
         anchors.rightMargin: 10
         spacing: 10
 
-        Rectangle {
-            id: chip
-            implicitWidth: 32
-            implicitHeight: 32
-            radius: 16
-            color: root.on ? Theme.accent : (chipMouse.containsMouse ? Theme.bgHover : Theme.bgSel)
-            Behavior on color { ColorAnimation { duration: 120 } }
-
-            SequentialAnimation on opacity {
-                running: root.busy
-                loops: Animation.Infinite
-                onRunningChanged: if (!running) chip.opacity = 1
-                NumberAnimation { to: 0.4; duration: 500 }
-                NumberAnimation { to: 1; duration: 500 }
-            }
-
-            Icon {
-                anchors.centerIn: parent
-                name: root.icon
-                size: 18
-                color: root.on ? Theme.accentText : Theme.fgSoft
-            }
-            MouseArea {
-                id: chipMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggled()
-            }
+        CCButton {
+            size: 32
+            icon: root.icon
+            on: root.on
+            busy: root.busy
+            onClicked: root.toggled()
         }
 
         ColumnLayout {

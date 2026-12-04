@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 
-// Meeting recorder picker, shown before a recording starts (the bar's
-// meeting item, $mod+Shift+m):
+// Meeting recorder picker, shown before a recording starts (the Control
+// Centre's meeting button, $mod+Shift+m):
 //
 //   Record Meeting
 //   ─────────────────────────────────────

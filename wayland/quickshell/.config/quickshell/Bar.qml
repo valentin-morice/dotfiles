@@ -4,7 +4,6 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Networking
 import Quickshell.Services.SystemTray
-import Quickshell.Services.UPower
 import Quickshell.Wayland
 
 // The menubar, macOS style, one per screen. Replaces waybar once switched on
@@ -13,10 +12,11 @@ import Quickshell.Wayland
 //   [1][2]  Ghostty                   tray  ● ✉ ☕ ✱ 📶 🔋  ⚙  Mon 30 Nov  13:44
 //
 // Left: this output's workspaces (waybar-style blocks) and the focused app's
-// name. Right: the tray, then what signals something (recording, meeting,
-// DND, mail, keep-awake), Bluetooth and Wi-Fi with their menus, battery, the
-// Control Centre (⚙: VPN, night light, power profile, volume, brightness and
-// media live there, next to Wi-Fi and Bluetooth toggles), and
+// name. Right: the tray, then what signals something and only while it does
+// (screen recording, a meeting being recorded, DND, mail, keeping awake),
+// Bluetooth and Wi-Fi with their menus, battery, the Control Centre (⚙: keep
+// awake, the meeting recorder, the power menu, VPN, night light, power
+// profile, volume, brightness and media live there), and
 // the date/time (click: the notification centre). Native modules read
 // Quickshell services directly; the custom ones run the old waybar scripts
 // unchanged (ScriptButton).
@@ -196,10 +196,12 @@ PanelWindow {
                 signalNo: 8
                 onClick: "$HOME/.local/bin/screenrecord"
             }
-            // Idle: the mic picker (MeetingMenu.qml). Recording: stops at once.
+            // Meeting recorder, only while it's recording (click stops) or
+            // writing the notes. Starting one is in the Control Centre.
             ScriptButton {
                 exec: "$HOME/.local/bin/waybar-meeting"
                 signalNo: 13
+                visible: cls === "recording" || cls === "processing"
                 active: bar.openMenu === "meeting"
                 onClicked: bar.menuRequested("meeting")
             }
@@ -216,12 +218,13 @@ PanelWindow {
                 interval: 5000
             }
 
-            // Idle inhibitor (keep the screen awake).
+            // Idle inhibitor (keep the screen awake): shown while it's on,
+            // like DND. Turning it on is in the Control Centre.
             BarButton {
-                icon: BarState.inhibitIdle ? "bedtime_off" : "bedtime"
-                tooltip: BarState.inhibitIdle ? "Keeping awake — click to allow sleep" : "Click to keep the screen awake"
-                active: BarState.inhibitIdle
-                onClicked: BarState.inhibitIdle = !BarState.inhibitIdle
+                visible: BarState.inhibitIdle
+                icon: "coffee"
+                tooltip: "Keeping awake — click to allow sleep"
+                onClicked: BarState.inhibitIdle = false
                 IdleInhibitor {
                     window: bar
                     enabled: BarState.inhibitIdle && bar.visible
@@ -255,27 +258,12 @@ PanelWindow {
                 onClicked: bar.menuRequested("wifi")
             }
 
-            // Battery, with the charge-cap rule from waybar: plugged in and
-            // parked around the 81% cap (the EC stops anywhere in 79–81) reads
-            // as full and "80%", instead of a jittering not-quite-full icon.
+            // Battery (Battery.qml has the charge-cap rule).
             BarButton {
-                readonly property UPowerDevice dev: UPower.displayDevice
-                readonly property real pct: {
-                    const p = dev?.percentage ?? 0;
-                    return p <= 1 ? p * 100 : p;
-                }
-                readonly property bool charging: dev?.state === UPowerDeviceState.Charging
-                readonly property bool discharging: dev?.state === UPowerDeviceState.Discharging
-                readonly property bool atCap: !charging && !discharging && pct > 78 && pct <= 82
-                readonly property bool critical: pct <= 10 && !charging
-                visible: dev?.isLaptopBattery ?? false
-                icon: charging ? "battery_android_bolt"
-                    : atCap ? "battery_android_full"
-                    : critical ? "battery_android_alert"
-                    : ["battery_android_0", "battery_android_1", "battery_android_2", "battery_android_3",
-                       "battery_android_4", "battery_android_5", "battery_android_6"][Math.min(6, Math.floor(pct / 100 * 7))]
-                color: critical ? Theme.urgent : Theme.fg
-                tooltip: `Battery: ${atCap ? 80 : Math.round(pct)}%${charging ? " (charging)" : ""}`
+                visible: Battery.present
+                icon: Battery.icon
+                color: Battery.critical ? Theme.urgent : Theme.fg
+                tooltip: `Battery: ${Battery.shown}%${Battery.charging ? " (charging)" : ""}`
             }
 
             // Control Centre (toggles, sliders, media), just before the clock.

@@ -20,7 +20,8 @@ Singleton {
 
     property bool enabled: false
 
-    // Idle inhibitor toggle (the bar's ☕ item). Session-only, like waybar's.
+    // Idle inhibitor toggle (the Control Centre's ☕ button; the bar shows it
+    // while on). Session-only, like waybar's.
     property bool inhibitIdle: false
 
     // Script modules get refreshed by number, like waybar's RTMIN+N signals

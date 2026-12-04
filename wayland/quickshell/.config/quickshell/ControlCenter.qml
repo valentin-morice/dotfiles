@@ -8,17 +8,22 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Widgets
 
-// Control Centre (macOS style): the everyday toggles, sliders and the media
-// player in one card, opened from the bar's tune icon or
-// `qs ipc call menu toggle controlcenter`.
+// Control Centre: the everyday toggles, sliders and the media player in one
+// card, laid out like GNOME's quick settings. Opened from the bar's tune icon
+// or `qs ipc call menu toggle controlcenter`.
 //
+//   top row  battery %            keep awake · meeting recorder · power menu
+//   sliders  Display brightness · Sound (icon = mute)
 //   tiles    Wi-Fi · Bluetooth · VPN · Do Not Disturb · Night light · Power
 //            chip = toggle, tile = its detail menu / picker
-//   sliders  Display brightness · Sound (icon = mute)
 //   media    the playing (or last) MPRIS player: art, title, artist, controls
 //
+// The top row's actions live here rather than in the bar, which only shows
+// them while they're on (keeping awake, recording).
+//
 // State comes from the same sources as the bar (Networking, BlueZ, PipeWire,
-// Notifs, and the waybar-* scripts for VPN / night light / power profile).
+// Notifs, Battery, and the waybar-* scripts for VPN / night light / power
+// profile / the meeting recorder).
 Popup {
     id: root
     title: ""
@@ -38,7 +43,8 @@ Popup {
     ScriptState { id: vpn; exec: "$HOME/.local/bin/waybar-vpn"; signalNo: 12 }
     ScriptState { id: night; exec: "$HOME/.local/bin/waybar-nightlight"; signalNo: 10 }
     ScriptState { id: power; exec: "$HOME/.local/bin/waybar-powerprofile"; signalNo: 11 }
-    onShown: { vpn.run(); night.run(); power.run(); brightTimer.restart(); }
+    ScriptState { id: meet; exec: "$HOME/.local/bin/waybar-meeting"; signalNo: 13 }
+    onShown: { vpn.run(); night.run(); power.run(); meet.run(); brightTimer.restart(); }
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
@@ -80,10 +86,91 @@ Popup {
     readonly property var players: Mpris.players.values.filter(p => !p.dbusName.includes("playerctld"))
     readonly property MprisPlayer player: players.find(p => p.isPlaying) ?? players[0] ?? null
 
+    // --- top row ------------------------------------------------------------
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.margins: 6
+        spacing: 8
+
+        Row {
+            visible: Battery.present
+            Layout.leftMargin: 6
+            spacing: 6
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: Battery.icon
+                size: 18
+                color: Battery.critical ? Theme.urgent : Theme.fgSoft
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Battery.shown + "%"
+                color: Battery.critical ? Theme.urgent : Theme.fgSoft
+                font.weight: Font.DemiBold
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+
+        // Keep the screen awake.
+        CCButton {
+            icon: "coffee"
+            on: BarState.inhibitIdle
+            onClicked: BarState.inhibitIdle = !BarState.inhibitIdle
+        }
+        // Meeting recorder: the script's own glyph (mic, levels while
+        // recording, hourglass while the notes are written). Idle, a click
+        // opens the mic picker in place of this card; recording, it stops.
+        CCButton {
+            icon: meet.text || "mic"
+            alert: meet.cls === "recording"
+            busy: meet.cls === "processing"
+            onClicked: root.openMenu("meeting")
+        }
+        // Shut down · lock · reboot · log out.
+        CCButton {
+            icon: "power_settings_new"
+            onClicked: { root.open = false; root.sh("$HOME/.local/bin/rofi-power"); }
+        }
+    }
+
+    // --- sliders ------------------------------------------------------------
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.margins: 6
+        Layout.topMargin: 10
+        spacing: 6
+
+        Label { text: "Display"; color: Theme.muted; px: Theme.textSmall; font.weight: Font.DemiBold }
+        CCSlider {
+            icon: root.brightness >= 0.66 ? "brightness_high" : root.brightness >= 0.33 ? "brightness_medium" : "brightness_low"
+            value: root.brightness
+            // 5% floor, like brightness-notify: never a black panel.
+            onMoved: v => {
+                const pct = Math.max(5, Math.round(v * 100));
+                root.brightness = pct / 100;
+                root.brightSetAt = Date.now();
+                Quickshell.execDetached(["brightnessctl", "-q", "set", pct + "%"]);
+            }
+        }
+
+        Label { Layout.topMargin: 6; text: "Sound"; color: Theme.muted; px: Theme.textSmall; font.weight: Font.DemiBold }
+        CCSlider {
+            readonly property real vol: root.sink?.audio?.volume ?? 0
+            readonly property bool muted: root.sink?.audio?.muted ?? false
+            icon: muted || vol === 0 ? "volume_off" : vol >= 0.66 ? "volume_up" : vol >= 0.33 ? "volume_down" : "volume_mute"
+            value: Math.min(1, vol)
+            dimmed: muted
+            onMoved: v => { if (root.sink?.audio) { root.sink.audio.muted = false; root.sink.audio.volume = v; } }
+            onIconClicked: if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+        }
+    }
+
     // --- tiles --------------------------------------------------------------
     GridLayout {
         Layout.fillWidth: true
         Layout.margins: 6
+        Layout.topMargin: 12
         columns: 2
         rowSpacing: 8
         columnSpacing: 8
@@ -136,38 +223,6 @@ Popup {
             status: power.tooltip.replace(/^Power profile:\s*/, "") || "Balanced"
             onToggled: { root.open = false; root.sh("$HOME/.local/bin/rofi-profile"); }
             onOpened: { root.open = false; root.sh("$HOME/.local/bin/rofi-profile"); }
-        }
-    }
-
-    // --- sliders ------------------------------------------------------------
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.margins: 6
-        Layout.topMargin: 10
-        spacing: 6
-
-        Label { text: "Display"; color: Theme.muted; px: Theme.textSmall; font.weight: Font.DemiBold }
-        CCSlider {
-            icon: root.brightness >= 0.66 ? "brightness_high" : root.brightness >= 0.33 ? "brightness_medium" : "brightness_low"
-            value: root.brightness
-            // 5% floor, like brightness-notify: never a black panel.
-            onMoved: v => {
-                const pct = Math.max(5, Math.round(v * 100));
-                root.brightness = pct / 100;
-                root.brightSetAt = Date.now();
-                Quickshell.execDetached(["brightnessctl", "-q", "set", pct + "%"]);
-            }
-        }
-
-        Label { Layout.topMargin: 6; text: "Sound"; color: Theme.muted; px: Theme.textSmall; font.weight: Font.DemiBold }
-        CCSlider {
-            readonly property real vol: root.sink?.audio?.volume ?? 0
-            readonly property bool muted: root.sink?.audio?.muted ?? false
-            icon: muted || vol === 0 ? "volume_off" : vol >= 0.66 ? "volume_up" : vol >= 0.33 ? "volume_down" : "volume_mute"
-            value: Math.min(1, vol)
-            dimmed: muted
-            onMoved: v => { if (root.sink?.audio) { root.sink.audio.muted = false; root.sink.audio.volume = v; } }
-            onIconClicked: if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
         }
     }
 
