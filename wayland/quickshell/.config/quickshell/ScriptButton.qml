@@ -19,6 +19,7 @@ BarButton {
     property int signalNo: 0
     property string onClick: ""
     property string onRightClick: ""
+    property bool scriptTooltip: true   // false: ignore the script's tooltip (item has a menu instead)
 
     property string cls: ""
 
@@ -41,7 +42,7 @@ BarButton {
                 try {
                     const d = JSON.parse(line || "{}");
                     root.icon = d.text ?? "";
-                    root.tooltip = d.tooltip ?? "";
+                    root.tooltip = root.scriptTooltip ? (d.tooltip ?? "") : "";
                     root.cls = d.class ?? "";
                 } catch (e) {
                     console.warn(`bar: ${root.exec}: not JSON:`, line);

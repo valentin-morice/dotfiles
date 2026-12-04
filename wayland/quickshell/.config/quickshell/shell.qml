@@ -6,7 +6,7 @@
 //
 //   qs ipc call bar enable|disable|toggle|isEnabled   (swap waybar <-> this bar)
 //   qs ipc call bar signal <n>                 (~/.local/bin/bar-refresh)
-//   qs ipc call menu toggle bluetooth|wifi|notifications
+//   qs ipc call menu toggle bluetooth|wifi|notifications|mail
 //   qs ipc call meeting toggle                 ($mod+Shift+m: stop, or the picker)
 //   qs ipc call settings open|toggle wifi|bluetooth   (SettingsWindow.qml)
 //   qs ipc call launcher toggle                ($mod+d)
@@ -41,6 +41,7 @@ ShellRoot {
     NotificationCenter { id: center }
     ControlCenter { id: controlCenter; onOpenMenu: name => shell.toggleMenu(name) }
     MeetingMenu { id: meeting; onOpenRequested: shell.openOnly("meeting") }
+    MailMenu { id: mail }
     TrayMenu { id: trayMenu }
     Overview { id: overview }
     Picker { id: picker }
@@ -54,14 +55,16 @@ ShellRoot {
     }
 
     readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center,
-                                    controlcenter: controlCenter, meeting: meeting })
+                                    controlcenter: controlCenter, meeting: meeting,
+                                    mail: mail })
 
     // Which menu is open ("" = none); the bar highlights its item.
     readonly property string openMenu: bluetooth.open ? "bluetooth"
                                      : wifi.open ? "wifi"
                                      : center.open ? "notifications"
                                      : controlCenter.open ? "controlcenter"
-                                     : meeting.open ? "meeting" : ""
+                                     : meeting.open ? "meeting"
+                                     : mail.open ? "mail" : ""
 
     function closeMenus() {
         for (const k in menus) menus[k].open = false;

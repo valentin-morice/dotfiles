@@ -1,10 +1,13 @@
 // imap-daemon: holds an IMAP IDLE connection and writes the unread count and the
 // most-recent unread subject to a state file (line 1 = count, line 2 = subject).
-// The waybar custom/mail module reads that file.
+// The waybar custom/mail module reads that file. Next to it, the same name with
+// .json lists the newest unread messages (sender, subject, date, Message-ID)
+// for the Quickshell mail menu.
 package main
 
 import (
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -31,6 +34,8 @@ const (
 	netTimeout   = 2 * time.Minute  // connect/login/refresh watchdog (NOT the IDLE wait)
 	keepAlive    = 30 * time.Second // TCP keepalive idle period (see dialTLSKeepAlive)
 	subjectMax   = 36
+	listMax      = 6   // unread messages listed in the JSON state (newest first)
+	listSubjMax  = 200 // the menu elides on its own; this only bounds the file
 
 	// How long an outage must last before the bar is told about it. Resuming or
 	// booting reliably beats the network by a few seconds — DNS is by far the
@@ -343,26 +348,97 @@ func refresh(c *imapclient.Client, stateFile string, outageSince *time.Time) err
 	uids := searchData.AllUIDs()
 	count := len(uids)
 
+	state := mailState{Count: count, Updated: time.Now().Unix(), Messages: []mailSummary{}}
 	var subject string
 	if count > 0 {
-		sort.Slice(uids, func(i, j int) bool { return uids[i] < uids[j] })
+		// The newest listMax by UID (UIDs only grow, so highest = newest arrival).
+		sort.Slice(uids, func(i, j int) bool { return uids[i] > uids[j] })
+		if len(uids) > listMax {
+			uids = uids[:listMax]
+		}
 		var uidSet imap.UIDSet
-		uidSet.AddNum(uids[len(uids)-1])
-		msgs, err := c.Fetch(uidSet, &imap.FetchOptions{Envelope: true}).Collect()
+		for _, u := range uids {
+			uidSet.AddNum(u)
+		}
+		msgs, err := c.Fetch(uidSet, &imap.FetchOptions{Envelope: true, UID: true}).Collect()
 		if err != nil {
 			return fmt.Errorf("fetch envelope: %w", err)
+		}
+		// The server answers in its own order; list newest first.
+		sort.Slice(msgs, func(i, j int) bool { return msgs[i].UID > msgs[j].UID })
+		for _, m := range msgs {
+			if m.Envelope != nil {
+				state.Messages = append(state.Messages, summarize(m.Envelope))
+			}
 		}
 		if len(msgs) > 0 && msgs[0].Envelope != nil {
 			subject = truncateRunes(sanitizeSubject(strings.TrimSpace(msgs[0].Envelope.Subject)), subjectMax)
 		}
 	}
 
+	// JSON first: the bar's txt reader and the menu then never disagree for
+	// longer than one rename.
+	if err := writeJSON(jsonPath(stateFile), state); err != nil {
+		return fmt.Errorf("write json state: %w", err)
+	}
 	if err := writeAtomic(stateFile, fmt.Sprintf("%d\n%s\n", count, subject)); err != nil {
 		return fmt.Errorf("write state: %w", err)
 	}
 	*outageSince = time.Time{} // healthy again; the next failure starts a fresh grace window
 	log.Printf("refreshed: %d unread; subject=%q", count, subject)
 	return nil
+}
+
+// mailState is the JSON state file the Quickshell mail menu reads.
+type mailState struct {
+	Count    int           `json:"count"`
+	Error    bool          `json:"error,omitempty"`
+	Updated  int64         `json:"updated"` // unix seconds of the last write
+	Messages []mailSummary `json:"messages"`
+}
+
+type mailSummary struct {
+	From      string `json:"from"`
+	Subject   string `json:"subject"`
+	Date      int64  `json:"date"`      // unix seconds, 0 = unknown
+	MessageID string `json:"messageId"` // without <>, for thunderbird mid:
+}
+
+func summarize(e *imap.Envelope) mailSummary {
+	s := mailSummary{
+		From:      sanitizeSubject(senderName(e.From)),
+		Subject:   truncateRunes(sanitizeSubject(strings.TrimSpace(e.Subject)), listSubjMax),
+		MessageID: e.MessageID,
+	}
+	if !e.Date.IsZero() {
+		s.Date = e.Date.Unix()
+	}
+	return s
+}
+
+// senderName is the first From's display name, else its bare address.
+func senderName(from []imap.Address) string {
+	if len(from) == 0 {
+		return ""
+	}
+	a := from[0]
+	if n := strings.Trim(strings.TrimSpace(a.Name), `"'`); n != "" {
+		return n
+	}
+	return a.Addr()
+}
+
+// jsonPath puts the JSON state next to the txt one: imap.txt -> imap.json.
+func jsonPath(stateFile string) string {
+	return strings.TrimSuffix(stateFile, ".txt") + ".json"
+}
+
+func writeJSON(path string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(path, string(b)+"\n")
 }
 
 // sanitizeSubject maps control characters (a malformed header, embedded tab/ESC/
@@ -406,6 +482,7 @@ func writeAtomic(path, content string) error {
 }
 
 func writeError(stateFile string) {
+	_ = writeJSON(jsonPath(stateFile), mailState{Error: true, Updated: time.Now().Unix(), Messages: []mailSummary{}})
 	_ = writeAtomic(stateFile, "?\n")
 }
 

@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/emersion/go-imap/v2"
+)
 
 func TestSanitizeSubject(t *testing.T) {
 	tests := []struct {
@@ -69,5 +74,54 @@ func TestImapAddr(t *testing.T) {
 				t.Errorf("imapAddr(%q) = %q, want %q", tt.host, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestSenderName(t *testing.T) {
+	cases := []struct {
+		name string
+		in   []imap.Address
+		want string
+	}{
+		{"none", nil, ""},
+		{"display name", []imap.Address{{Name: "Alice Martin", Mailbox: "alice", Host: "example.org"}}, "Alice Martin"},
+		{"quoted name", []imap.Address{{Name: `"Bob"`, Mailbox: "bob", Host: "example.org"}}, "Bob"},
+		{"bare address", []imap.Address{{Mailbox: "noreply", Host: "github.com"}}, "noreply@github.com"},
+		{"first of many", []imap.Address{{Name: "A"}, {Name: "B"}}, "A"},
+	}
+	for _, c := range cases {
+		if got := senderName(c.in); got != c.want {
+			t.Errorf("%s: senderName = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestJSONPath(t *testing.T) {
+	cases := map[string]string{
+		"/run/user/1000/imap.txt": "/run/user/1000/imap.json",
+		"/tmp/imap-v.txt":         "/tmp/imap-v.json",
+		"/tmp/state":              "/tmp/state.json",
+	}
+	for in, want := range cases {
+		if got := jsonPath(in); got != want {
+			t.Errorf("jsonPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSummarize(t *testing.T) {
+	d := time.Date(2026, 12, 4, 10, 42, 0, 0, time.UTC)
+	got := summarize(&imap.Envelope{
+		Date:      d,
+		Subject:   "  Re:\tinvoice  ",
+		From:      []imap.Address{{Name: "Alice", Mailbox: "a", Host: "x.org"}},
+		MessageID: "abc@x.org",
+	})
+	want := mailSummary{From: "Alice", Subject: "Re: invoice", Date: d.Unix(), MessageID: "abc@x.org"}
+	if got != want {
+		t.Errorf("summarize = %+v, want %+v", got, want)
+	}
+	if s := summarize(&imap.Envelope{}); s.Date != 0 {
+		t.Errorf("zero date: got %d, want 0", s.Date)
 	}
 }

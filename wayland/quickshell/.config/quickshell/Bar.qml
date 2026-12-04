@@ -213,9 +213,14 @@ PanelWindow {
                 onClicked: Notifs.setDnd(false)
             }
 
+            // Mail: icon + stale state from waybar-mail; click for the unread
+            // list (MailMenu.qml), which replaces the script's tooltip.
             ScriptButton {
                 exec: "$HOME/.local/bin/waybar-mail"
                 interval: 5000
+                scriptTooltip: false
+                active: bar.openMenu === "mail"
+                onClicked: bar.menuRequested("mail")
             }
 
             // Idle inhibitor (keep the screen awake): shown while it's on,
