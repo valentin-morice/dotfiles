@@ -52,6 +52,7 @@ Popup {
 
     // Time: what the charger is doing decides the row.
     MenuRow {
+        interactive: false
         icon: Battery.charging ? "battery_android_bolt"
             : Battery.atCap || root.full ? "battery_android_full" : "schedule"
         title: Battery.charging ? "Time to full"
@@ -65,6 +66,7 @@ Popup {
 
     // Rate: nothing worth showing while parked at the cap (≈0 W).
     MenuRow {
+        interactive: false
         visible: (Battery.charging || Battery.discharging) && root.rate >= 0.05
         icon: "bolt"
         title: Battery.charging ? "Charging at" : "Power draw"
@@ -72,6 +74,7 @@ Popup {
     }
 
     MenuRow {
+        interactive: false
         visible: root.bat?.healthSupported ?? false
         icon: "favorite"
         title: "Health"

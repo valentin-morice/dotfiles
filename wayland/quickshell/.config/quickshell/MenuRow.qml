@@ -17,6 +17,7 @@ Rectangle {
     property string trailingIcon: ""  // quiet right-side glyph, e.g. a lock
     property color trailingColor: Theme.mutedDim
     property string actionIcon: ""    // hover-only trailing button ("" = none)
+    property bool interactive: true   // false: a readout (no hover fill, cursor or clicks)
     signal clicked()
     signal actionClicked()
 
@@ -25,8 +26,8 @@ Rectangle {
     radius: Theme.radiusRow
     color: hover.hovered ? Theme.bgSel : "transparent"
 
-    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.clicked() }
+    HoverHandler { id: hover; enabled: root.interactive; cursorShape: Qt.PointingHandCursor }
+    TapHandler { enabled: root.interactive; onTapped: root.clicked() }
 
     RowLayout {
         anchors.fill: parent
