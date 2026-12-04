@@ -70,36 +70,47 @@ PanelWindow {
             transform: Translate { y: toast.lift }
             width: ListView.view.width
             height: card.implicitHeight
-            // One image while fading, like Sheet.qml; the wider rect keeps the
-            // shadow, which reaches outside the toast's own bounds.
-            layer.enabled: opacity < 1
-            layer.smooth: true
-            layer.sourceRect: Qt.rect(-32, -32, width + 64, height + 64)
 
-            MultiEffect {
-                source: card
-                anchors.fill: card
-                shadowEnabled: true
-                shadowColor: "#000000"
-                shadowOpacity: 0.4
-                shadowBlur: 1.0
-                shadowVerticalOffset: 4
-                blurMax: 24
-            }
+            // Card + shadow are one image while the toast fades, like
+            // Sheet.qml, so the shadow doesn't show through a half-faded card.
+            // The layer sits on this wrapper, padded past the toast by the
+            // shadow's reach, NOT on the toast with a wider layer.sourceRect:
+            // a layer is always drawn at its item's size, so a bigger
+            // sourceRect got squashed into the card's box (it shrank as it left).
+            Item {
+                id: fader
+                anchors.fill: parent
+                anchors.margins: -32
+                layer.enabled: toast.opacity < 1
+                layer.smooth: true
 
-            NotificationCard {
-                id: card
-                width: parent.width
-                notification: toast.modelData
-                toast: true
-                onCloseClicked: Notifs.toastDone(toast.modelData)
-                onBodyClicked: {
-                    const a = Notifs.defaultAction(toast.modelData);
-                    if (a) Notifs.invoke(toast.modelData, a);
-                    if (toast.modelData) Notifs.toastDone(toast.modelData);
+                MultiEffect {
+                    source: card
+                    anchors.fill: card
+                    shadowEnabled: true
+                    shadowColor: "#000000"
+                    shadowOpacity: 0.4
+                    shadowBlur: 1.0
+                    shadowVerticalOffset: 4
+                    blurMax: 24
                 }
-                onRightClicked: Notifs.hideAllToasts()
-                HoverHandler { id: hovering }
+
+                NotificationCard {
+                    id: card
+                    x: 32
+                    y: 32
+                    width: toast.width
+                    notification: toast.modelData
+                    toast: true
+                    onCloseClicked: Notifs.toastDone(toast.modelData)
+                    onBodyClicked: {
+                        const a = Notifs.defaultAction(toast.modelData);
+                        if (a) Notifs.invoke(toast.modelData, a);
+                        if (toast.modelData) Notifs.toastDone(toast.modelData);
+                    }
+                    onRightClicked: Notifs.hideAllToasts()
+                    HoverHandler { id: hovering }
+                }
             }
 
             Timer {
