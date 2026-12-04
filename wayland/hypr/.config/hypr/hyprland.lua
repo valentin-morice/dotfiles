@@ -300,7 +300,33 @@ float_center("chromium-devtools", { class = "^chromium-devtools$" }, 1200, 800)
 -- Fallback for a chromium started outside wl-relabel (see the sway config).
 float_center("chromium-devtools-title", { class = "^chromium$", title = "^DevTools - .*" }, 1200, 800)
 
-hl.window_rule({ name = "thunderbird-compose", match = { class = "^org\\.mozilla\\.Thunderbird$", title = "^Write:.*" }, float = true })
+-- Thunderbird. Compose windows float, centred, wherever you are. Every other Thunderbird
+-- window goes to a workspace of its own, like qBittorrent below: "emptym" is
+-- the first empty workspace this monitor may use. Titles can't tell the main
+-- window from a message window (both end "- Mozilla Thunderbird"), so the rule
+-- sends each one to a free workspace, and a window opening while another
+-- Thunderbird window already has one (a message opened from the mail menu)
+-- is moved over to it, focused.
+-- Class: the Wayland app id, or "thunderbird" (the desktop file's
+-- StartupWMClass) if it ever runs under XWayland.
+local tb = "^(org\\.mozilla\\.Thunderbird|thunderbird)$"
+local function isTb(w) return w.class == "org.mozilla.Thunderbird" or w.class == "thunderbird" end
+-- Compose: Thunderbird's own default size is cramped (~640x400), so a
+-- comfortable fixed size, centred.
+float_center("thunderbird-compose", { class = tb, title = "^Write:.*" }, 1100, 820)
+hl.window_rule({ name = "thunderbird-workspace", match = { class = tb, title = "negative:^Write:.*" }, workspace = "emptym" })
+hl.on("window.open", function(w)
+    if not isTb(w) or w.title:find("^Write:") then return end
+    for _, other in ipairs(hl.get_windows({ mapped = true })) do
+        local ws = other.workspace
+        if isTb(other) and not other.title:find("^Write:") and ws
+            and not ws.special and not (w.workspace and w.workspace.id == ws.id) then
+            hl.dispatch(hl.dsp.window.move({ workspace = ws.id, window = w }))
+            hl.dispatch(hl.dsp.focus({ window = w }))
+            return
+        end
+    end
+end)
 hl.window_rule({ name = "browser-popups", match = { class = "^(chromium|firefox)-popup$" }, float = true })
 
 -- Picture-in-picture: floating, on every workspace. Chromium has two: the
