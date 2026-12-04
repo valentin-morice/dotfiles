@@ -4,7 +4,7 @@
 -- Shell: Quickshell (bar, menus, notifications, launcher, OSD) — compositor-
 -- agnostic via Compositor.qml, started with the same systemd target as on sway.
 -- Look: "subtle" — 12px corners like the Quickshell cards, short animations,
--- no blur, no window shadows. Each is one line below.
+-- no blur, shadows on floating windows only. Each is one line below.
 --
 -- Check without logging in:  Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
 -- Theme colours come from colors.lua, rendered by theme-render (palettes).
@@ -48,7 +48,17 @@ hl.config({
     },
     decoration = {
         rounding = 8,                   -- = Quickshell rows/buttons (12 felt too round on windows)
-        shadow = { enabled = false },
+        -- Soft drop shadow like the Quickshell cards' (black, ~6px down),
+        -- lighter on unfocused windows. Tiled windows opt out (rule
+        -- "tiled-no-shadow" below), so only floating ones get it.
+        shadow = {
+            enabled = true,
+            range = 32,
+            render_power = 3,
+            offset = { 0, 6 },
+            color = 0x47000000,             -- 28% black
+            color_inactive = 0x29000000,    -- 16% black
+        },
         blur = { enabled = false },     -- no blur (aesthetics rule)
     },
     animations = { enabled = true },
@@ -327,6 +337,8 @@ hl.on("window.open", function(w)
         end
     end
 end)
+-- Shadows are for floating windows (decoration.shadow above).
+hl.window_rule({ name = "tiled-no-shadow", match = { float = false }, no_shadow = true })
 hl.window_rule({ name = "browser-popups", match = { class = "^(chromium|firefox)-popup$" }, float = true })
 
 -- Picture-in-picture: floating, on every workspace. Chromium has two: the
