@@ -95,12 +95,14 @@ sed "s|@BG@|$bg|" "$here/hyprland.lua" > /etc/greetd/hyprland.lua
 chmod 644 /etc/greetd/hyprland.lua
 
 backup /etc/greetd/config.toml
+# greetd runs the command via sh -c with tty1 as stdout: silence the greeter's
+# Hyprland or its logs show between greeter and session.
 cat > /etc/greetd/config.toml <<'EOF'
 [terminal]
 vt = 1
 
 [default_session]
-command = "start-hyprland -- -c /etc/greetd/hyprland.lua"
+command = "start-hyprland -- -c /etc/greetd/hyprland.lua >/dev/null 2>&1"
 user = "greeter"
 EOF
 

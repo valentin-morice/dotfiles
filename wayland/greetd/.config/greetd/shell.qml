@@ -71,8 +71,15 @@ ShellRoot {
         }
 
         function onReadyToLaunch() {
+            // greetd joins this argv with spaces and runs it via /bin/sh -c,
+            // so the -c script needs its own quotes: unquoted, zsh got just
+            // "exec" as its script and the session ended in under a second.
+            // Output goes to a file (as ly's session_log did): greetd leaves
+            // it on tty1, which flashes up between greeter and session.
             Greetd.launch(
-                [shell.userShell, "-l", "-c", "exec " + shell.session.cmd],
+                [shell.userShell, "-l", "-c",
+                 "'exec " + shell.session.cmd
+                 + " >\"$HOME/.local/state/greetd-session.log\" 2>&1'"],
                 ["XDG_SESSION_TYPE=wayland",
                  "XDG_CURRENT_DESKTOP=" + shell.session.desktop,
                  "XDG_SESSION_DESKTOP=" + shell.session.desktop],
