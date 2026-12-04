@@ -7,6 +7,7 @@ import QtQuick
 //
 // Even 3px inset all round, equal-width segments (sized to the longest
 // label), and one font weight for every label: switching never shifts text.
+// Given a width (Layout.fillWidth), the segments share it equally instead.
 Rectangle {
     id: root
     property var options: []
@@ -14,14 +15,17 @@ Rectangle {
     signal selected(int index)
 
     readonly property int inset: 3
-    readonly property real segWidth: {
+    readonly property real naturalSegWidth: {
         let w = 64;
         for (let i = 0; i < measure.count; i++)
             w = Math.max(w, measure.itemAt(i)?.implicitWidth ?? 0);
         return Math.ceil(w + 28);
     }
+    // = naturalSegWidth unless something sets the width.
+    readonly property real segWidth: options.length > 0
+        ? (width - 2 * inset) / options.length : naturalSegWidth
 
-    implicitWidth: options.length * segWidth + 2 * inset
+    implicitWidth: options.length * naturalSegWidth + 2 * inset
     implicitHeight: 30
     radius: Theme.radiusRow
     color: Theme.bgSel

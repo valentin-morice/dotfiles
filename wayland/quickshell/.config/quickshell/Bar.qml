@@ -263,12 +263,15 @@ PanelWindow {
                 onClicked: bar.menuRequested("wifi")
             }
 
-            // Battery (Battery.qml has the charge-cap rule).
+            // Battery (Battery.qml has the charge-cap rule): its menu
+            // (BatteryMenu.qml).
             BarButton {
                 visible: Battery.present
                 icon: Battery.icon
                 color: Battery.critical ? Theme.urgent : Theme.fg
                 tooltip: `Battery: ${Battery.shown}%${Battery.charging ? " (charging)" : ""}`
+                active: bar.openMenu === "battery"
+                onClicked: bar.menuRequested("battery")
             }
 
             // Control Centre (toggles, sliders, media), just before the clock.
