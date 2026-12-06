@@ -88,6 +88,11 @@ hl.config({
         -- If hyprlock ever crashes, `lock` from another tty can take over
         -- the lock instead of leaving Hyprland's "lock failed" screen.
         allow_session_lock_restore = true,
+        -- Any input lights a DPMS-off panel. idle.sh turns it off across a
+        -- suspend and back on after resume; this is the fallback if that
+        -- after-resume hook ever doesn't run (else: a black, locked screen).
+        key_press_enables_dpms = true,
+        mouse_move_enables_dpms = true,
     },
     ecosystem = { no_update_news = true, no_donation_nag = true },
 })

@@ -57,6 +57,10 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprlock >/dev/null 2
     wall=screenshot
     [ -n "${THEME_wallpaper:-}" ] && [ -r "${THEME_wallpaper:-}" ] && wall="$THEME_wallpaper"
     conf="${XDG_RUNTIME_DIR:-/tmp}/hyprlock.conf"
+    # Clock + date are cmd labels rather than \$TIME so SIGUSR2 can force a
+    # redraw (the ':1' in cmd[update:N:1]): idle.sh sends it on resume, before
+    # powering the panel back on, so the lid never opens onto the time drawn
+    # at suspend (nor yesterday's date after a night asleep).
     ( umask 077; cat > "$conf" ) <<EOF
 general {
     hide_cursor = true
@@ -79,7 +83,7 @@ background {
 }
 label {
     monitor =
-    text = <span weight='600'>\$TIME</span>
+    text = cmd[update:1000:1] date +"<span weight='600'>%H:%M</span>"
     font_family = Inter Display
     font_size = 96
     color = rgba(ffffffee)
@@ -89,7 +93,7 @@ label {
 }
 label {
     monitor =
-    text = cmd[update:60000] date +'%A %-d %B'
+    text = cmd[update:60000:1] date +'%A %-d %B'
     font_family = Inter
     font_size = 20
     color = rgba(ffffffbb)

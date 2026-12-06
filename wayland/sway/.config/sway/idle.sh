@@ -22,6 +22,8 @@
 #   warn         -> dim + notify
 #   unwarn       -> restore brightness + clear the notification
 #   lock         -> unwarn, then run the themed locker (swaylock, detached)
+#   sleep/resume -> before-sleep / after-resume: panel off across the suspend,
+#                   back on once the lock clock is redrawn (no stale time)
 #   dpms-off/on  -> panel power off / on
 #   maybe-suspend-> suspend if on battery;  deep-suspend -> suspend unconditionally
 #
@@ -71,6 +73,16 @@ on_ac() {
     return 0
 }
 
+# Panel power on|off, for whichever compositor this is (same swayidle setup
+# in both sessions).
+panel() {
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        hyprctl dispatch "hl.dsp.dpms({ action = \"$1\" })" >/dev/null 2>&1 || true
+    else
+        swaymsg "output * power $1" >/dev/null 2>&1 || true
+    fi
+}
+
 case "${1:-}" in
     warn)
         recording_active && exit 0
@@ -111,16 +123,34 @@ case "${1:-}" in
         # required for the before-sleep path (a blocking lock would stall sleep).
         "$0" unwarn
         exec "$lock" --fork ${2:+"$2"} ;;
+    sleep)
+        # before-sleep: lock, then power the panel off. The frame on screen at
+        # suspend is what the lid opens onto, and it carries the time it was
+        # drawn: keeping the panel dark until `resume` has redrawn the clock
+        # means the first lit frame is the right time, not a stale one (or an
+        # empty space, if the clock were blanked instead). The short wait lets
+        # the lock surface land first. Panel-on fallback if resume never runs:
+        # any key/mouse wakes it (Hyprland *_enables_dpms; sway: swayidle).
+        "$0" lock
+        sleep 0.2
+        panel off
+        exit 0 ;;
+    resume)
+        # after-resume: hyprlock redraws clock + date (SIGUSR2), then the panel
+        # comes back on with the fresh frame. The wait covers hyprlock running
+        # `date` and rendering the text before the first frame is shown.
+        if pkill -USR2 -x hyprlock 2>/dev/null; then sleep 0.1; fi
+        panel on
+        exit 0 ;;
     dpms-off)
         # Panel off (any input powers it back on). A subcommand rather than an
         # inline swaymsg so recording can suppress it.
         recording_active && exit 0
-        # Shared with the Hyprland session (same swayidle setup there).
-        if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then exec hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
-        else exec swaymsg "output * power off"; fi ;;
+        panel off
+        exit 0 ;;
     dpms-on)
-        if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then exec hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
-        else exec swaymsg "output * power on"; fi ;;
+        panel on
+        exit 0 ;;
     maybe-suspend)
         # Deep-idle: suspend after 30 min, but only on battery. The session is
         # already locked (600s), and before-sleep re-locks idempotently.
@@ -145,5 +175,6 @@ exec swayidle -w \
     timeout 630 "$0 dpms-off" resume "$0 dpms-on" \
     timeout 1800 "$0 maybe-suspend" \
     timeout 7200 "$0 deep-suspend" \
-    before-sleep "$0 lock" \
+    before-sleep "$0 sleep" \
+    after-resume "$0 resume" \
     lock "$0 lock"
