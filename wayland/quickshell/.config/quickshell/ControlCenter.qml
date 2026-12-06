@@ -12,7 +12,7 @@ import Quickshell.Widgets
 // card, laid out like GNOME's quick settings. Opened from the bar's tune icon
 // or `qs ipc call menu toggle controlcenter`.
 //
-//   top row  battery %            keep awake · meeting recorder · power menu
+//   top row  battery %     app launcher · keep awake · meeting recorder · power menu
 //   sliders  Display brightness · Sound (icon = mute)
 //   tiles    Wi-Fi · Bluetooth · VPN · Do Not Disturb · Night light · Power
 //            chip = toggle, tile = its detail menu / picker
@@ -112,6 +112,11 @@ Popup {
 
         Item { Layout.fillWidth: true }
 
+        // The app launcher ($mod+d), in place of this card.
+        CCButton {
+            icon: "apps"
+            onClicked: { root.open = false; root.sh("qs ipc call launcher toggle"); }
+        }
         // Keep the screen awake.
         CCButton {
             icon: "coffee"
