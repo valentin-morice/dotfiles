@@ -44,6 +44,7 @@ ShellRoot {
     MailMenu { id: mail }
     BatteryMenu { id: battery }
     TrayMenu { id: trayMenu }
+    Switcher {}         // $mod+Tab app switcher (Hyprland binds → socket2 events)
     Picker { id: picker }
     Launcher { id: launcher; picker: picker }
     Dmenu { id: dmenu; picker: picker }

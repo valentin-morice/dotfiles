@@ -32,6 +32,7 @@ WINDOWS & APPS
   Mod+Shift+f        file manager (thunar)
   Mod+Shift+v        editor (codium)
   Mod+d              app launcher
+  Mod+Tab            app switcher (+Down)
   Mod+w              window switcher
   Mod+c              clipboard history
   Mod+p              CPU power-profile
@@ -128,6 +129,8 @@ SESSION
   Mod+Shift+c or r   reload config
   Mod+Shift+e        exit session
 EOF
+    # Hyprland: Mod+Tab is the app switcher (left column), not "last workspace".
+    [ "$wm" = Hyprland ] && sed -i '/Mod+Tab/d' "$tmp/rr"
 
     {
         printf '%s  %s keybindings%s   %sMod = Super%s\n' "$b" "$wm" "$r" "$dim" "$r"

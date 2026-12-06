@@ -235,7 +235,42 @@ end
 for i = 5, 8 do
     hl.workspace_rule({ workspace = tostring(i), monitor = "desc:Lenovo Group Limited L24i-4A URHNYW8T" })
 end
-hl.bind(mod .. " + Tab", hl.dsp.focus({ workspace = "previous" }))
+
+-- App switcher, macOS Cmd+Tab style (Quickshell's Switcher.qml): hold $mod,
+-- Tab / Shift+Tab (or ← →) to pick an app, ↓ for its windows, let go of $mod
+-- to switch; $mod+Escape cancels. A quick tap flips to the previous app
+-- without showing anything. Steps go to Quickshell as custom socket2 events, not `qs ipc`
+-- calls: those are separate processes, so on a fast tap the commit could
+-- overtake the first step; events arrive in the order Hyprland sent them.
+-- The submap holds the cycling keys; Switcher treats it ending without a
+-- commit as a cancel, and resets it itself after a commit.
+local function switcher(step)
+    return function()
+        hl.dispatch(hl.dsp.event("switcher " .. step))
+        hl.dispatch(hl.dsp.submap("switcher"))
+    end
+end
+hl.bind(mod .. " + Tab",         switcher("next"))
+hl.bind(mod .. " + SHIFT + Tab", switcher("prev"))
+-- Letting go of $mod commits. Bound here, not in the submap: a release bind
+-- is armed when its key goes DOWN, and $mod went down before the submap
+-- existed, so one in the submap never fired (tested 2026-12-06). Fires on
+-- every $mod release; Switcher ignores a commit with no switch in progress
+-- and resets the submap after one. Transparent + non-consuming: apps still
+-- see $mod go down and up.
+hl.bind(mod .. " + Super_L", hl.dsp.event("switcher commit"),
+    { release = true, transparent = true, non_consuming = true })
+hl.define_submap("switcher", function()
+    local function step(s) return hl.dsp.event("switcher " .. s) end
+    hl.bind(mod .. " + Tab",         step("next"), { repeating = true })
+    hl.bind(mod .. " + SHIFT + Tab", step("prev"), { repeating = true })
+    -- Arrows / hjkl: ← → apps, ↓ ↑ the selected app's windows.
+    for key, s in pairs({ Right = "right", Left = "left", Down = "down", Up = "up",
+                          l = "right", h = "left", j = "down", k = "up" }) do
+        hl.bind(mod .. " + " .. key, step(s), { repeating = true })
+    end
+    hl.bind(mod .. " + Escape",      hl.dsp.submap("reset"))
+end)
 
 -- Scratchpad (sway: move scratchpad / scratchpad show) → a special workspace
 hl.bind(mod .. " + SHIFT + minus", hl.dsp.window.move({ workspace = "special:scratch", follow = false }))
