@@ -8,7 +8,8 @@ import Quickshell.Io
 // RTMIN+N number). The text is a Material Symbols glyph, drawn by BarButton.
 //
 // Class → look, replacing waybar's style.css rules:
-//   recording            red (screen / meeting recording)
+//   recording, blocked   red (screen / meeting recording; VPN kill switch
+//                        up with no tunnel)
 //   stale                dimmed (mail daemon not running)
 //   busy, processing     pulsing (VPN connecting, notes being written)
 BarButton {
@@ -24,7 +25,7 @@ BarButton {
     property string cls: ""
 
     visible: icon !== ""
-    color: cls === "recording" ? Theme.urgent : Theme.fg
+    color: cls === "recording" || cls === "blocked" ? Theme.urgent : Theme.fg
     dim: cls === "stale"
     pulse: cls === "busy" || cls === "processing"
 

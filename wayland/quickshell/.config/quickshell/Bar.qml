@@ -13,7 +13,8 @@ import Quickshell.Wayland
 //
 // Left: this output's workspaces (waybar-style blocks) and the focused app's
 // name. Right: the tray, then what signals something and only while it does
-// (screen recording, a meeting being recorded, DND, mail, keeping awake),
+// (screen recording, a meeting being recorded, DND, mail, keeping awake,
+// VPN),
 // Bluetooth and Wi-Fi with their menus, battery, the Control Centre (⚙: keep
 // awake, the meeting recorder, the power menu, VPN, night light, power
 // profile, volume, brightness and media live there), and
@@ -234,6 +235,22 @@ PanelWindow {
                     window: bar
                     enabled: BarState.inhibitIdle && bar.visible
                 }
+            }
+
+            // Proton VPN, only while it's up to something: connected (tooltip:
+            // server + forwarded port), connecting (pulsing), or the kill
+            // switch blocking traffic with no tunnel (red). Off = hidden;
+            // connecting from scratch is the Control Centre tile. Left: the
+            // country picker; right: disconnect. The interval catches
+            // connects typed in a terminal (vpn-toggle signals 12 itself).
+            // Tailscale isn't counted: waybar-vpn ignores tun links.
+            ScriptButton {
+                exec: "$HOME/.local/bin/waybar-vpn"
+                signalNo: 12
+                interval: 5000
+                visible: icon !== "" && cls !== "disconnected"
+                onClick: "$HOME/.local/bin/rofi-vpn"
+                onRightClick: "$HOME/.local/bin/vpn-toggle"
             }
 
             // Bluetooth: its menu (BluetoothMenu.qml).
