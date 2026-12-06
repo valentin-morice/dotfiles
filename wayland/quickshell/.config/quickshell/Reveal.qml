@@ -1,7 +1,7 @@
 import QtQuick
 
 // How everything that appears and goes away does it: the bar's menus, the
-// dialogs, the picker, the OSD, Mission Control. One `progress` value, 0 =
+// dialogs, the picker, the OSD. One `progress` value, 0 =
 // gone, 1 = there; the owner hangs its fade (and slide or scale) off it, with
 // the moving part in a Sheet so it travels as one image.
 //

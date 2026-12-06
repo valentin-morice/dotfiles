@@ -112,10 +112,6 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "glide
 
 -- 3-finger swipe between workspaces, following the fingers (sway: bindgesture).
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
--- 3-finger swipe up: Mission Control (Quickshell's Overview.qml).
-hl.gesture({ fingers = 3, direction = "up", action = function()
-    hl.dispatch(hl.dsp.exec_cmd("qs ipc call overview toggle"))
-end })
 hl.config({
     gestures = {
         -- Finger travel for a full switch, settled by feel at 200 (default 300
@@ -178,7 +174,6 @@ hl.bind(mod .. " + SHIFT + grave",  run("qs ipc call menu toggle notifications |
 hl.bind(mod .. " + SHIFT + X",      run("loginctl lock-session"))
 hl.bind(mod .. " + M",              run(bin .. "toggle-mic-mute"))
 hl.bind(mod .. " + SHIFT + M",      run("qs ipc call meeting toggle || " .. bin .. "meeting-record"))
-hl.bind(mod .. " + O",              run("qs ipc call overview toggle"))   -- Mission Control
 -- $mod+? : Hyprland matches Shift combos by the UNSHIFTED key (its default
 -- config binds SHIFT + 1, not SHIFT + exclam), so slash, not question.
 hl.bind(mod .. " + SHIFT + slash",  run(bin .. "keybind-help"))
