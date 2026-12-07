@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Lock the screen, themed from the active palette: hyprlock under Hyprland,
-# swaylock(-effects) otherwise (and as the fallback if hyprlock can't start).
+# Lock the screen, themed from the active palette. Under Hyprland: the
+# Quickshell lock screen (Lock.qml), then hyprlock if Quickshell can't lock;
+# swaylock(-effects) otherwise, and as the last fallback everywhere.
 # Sources the live theme (load.sh) at lock time, so the lock screen always
 # matches the current theme — nothing to re-render on theme-switch (swaylock
 # takes colours as CLI flags, so a runtime source is the right fit).
@@ -42,7 +43,38 @@ for a in "$@"; do
     esac
 done
 
-# --- Hyprland: hyprlock, in the Quickshell shell's style ----------------------
+# --- Hyprland: the Quickshell lock screen (Lock.qml) --------------------------
+# Success only once the compositor has CONFIRMED the lock (isLocked = the
+# session-lock protocol's "locked" event), never on the request alone: the
+# before-sleep path must not suspend an unlocked session. No confirmation in
+# ~2s (Quickshell down, hung, or another locker already holds the session):
+# withdraw the request and fall through to hyprlock. Skipped while hyprlock
+# is up, so the hyprlock block below sees it and exits as "already locked".
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v qs >/dev/null 2>&1 \
+        && ! pgrep -x hyprlock >/dev/null 2>&1; then
+    qs_grace=0
+    [ ${#grace_args[@]} -gt 0 ] && qs_grace=5
+    qs_wall=""
+    [ -n "${THEME_wallpaper:-}" ] && [ -r "${THEME_wallpaper:-}" ] && qs_wall="$THEME_wallpaper"
+    qs_locked() { [ "$(timeout 1 qs ipc call lock isLocked 2>/dev/null)" = true ]; }
+    if timeout 2 qs ipc call lock lock "$qs_grace" "$qs_wall" >/dev/null 2>&1; then
+        for _ in $(seq 20); do
+            if qs_locked; then
+                [ ${#fork_args[@]} -gt 0 ] && exit 0
+                # Blocking mode (no --fork): return once it's unlocked.
+                while qs_locked; do sleep 1; done
+                exit 0
+            fi
+            sleep 0.1
+        done
+        timeout 1 qs ipc call lock abort >/dev/null 2>&1
+    fi
+    # hyprlock takes over: a Quickshell restarted later must not re-lock on
+    # its own from a stale marker (Lock.qml re-locks when it finds one).
+    rm -f "${XDG_RUNTIME_DIR:-/tmp}/qs-locked"
+fi
+
+# --- Hyprland fallback: hyprlock, in the Quickshell shell's style -------------
 # Dimmed, lightly frosted wallpaper; a large Inter Display clock + date in
 # white (reads on any wallpaper, either theme); a rounded password field like
 # the Wi-Fi dialog's: theme bg/fg, accent while checking, red on failure, amber

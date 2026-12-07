@@ -17,6 +17,7 @@
 //   qs ipc call osd volume <0-100> <muted>     (~/.local/bin/volume-notify)
 //   qs ipc call osd brightness <0-100>         (~/.local/bin/brightness-notify)
 //   qs ipc call osd mic <muted>                (~/.local/bin/toggle-mic-mute)
+//   qs ipc call lock lock|isLocked|abort|redraw (~/.local/bin/lock; Lock.qml)
 //
 // Only one menu is open at a time; opening one closes the other. The Wi-Fi
 // password dialog is its own window (PasswordDialog.qml), opened by the menu.
@@ -51,6 +52,7 @@ ShellRoot {
     Dmenu { id: dmenu; picker: picker }
     SharePicker { id: sharePicker }
     Screenshot { id: screenshot }
+    Lock {}             // the lock screen (session lock + PAM)
     Variants {
         model: Quickshell.screens
         ShareIdentify { picker: sharePicker }

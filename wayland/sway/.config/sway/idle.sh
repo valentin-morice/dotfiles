@@ -137,10 +137,12 @@ case "${1:-}" in
         panel off
         exit 0 ;;
     resume)
-        # after-resume: hyprlock redraws clock + date (SIGUSR2), then the panel
-        # comes back on with the fresh frame. The wait covers hyprlock running
-        # `date` and rendering the text before the first frame is shown.
-        if pkill -USR2 -x hyprlock 2>/dev/null; then sleep 0.1; fi
+        # after-resume: the lock screen redraws clock + date (Quickshell's
+        # Lock.qml over IPC; hyprlock, the fallback, on SIGUSR2), then the
+        # panel comes back on with the fresh frame. The wait covers the redraw
+        # landing before the first frame is shown.
+        if timeout 1 qs ipc call lock redraw >/dev/null 2>&1; then sleep 0.1
+        elif pkill -USR2 -x hyprlock 2>/dev/null; then sleep 0.1; fi
         panel on
         exit 0 ;;
     dpms-off)
