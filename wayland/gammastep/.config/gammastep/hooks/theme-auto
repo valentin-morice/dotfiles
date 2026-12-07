@@ -1,0 +1,25 @@
+#!/bin/sh
+# gammastep hook: light theme by day, dark by night. gammastep runs every
+# executable in ~/.config/gammastep/hooks/ as `<hook> period-changed OLD NEW`
+# (NEW: daytime, night, transition or none), including once at start-up, so
+# the theme also matches the time of day at login. It uses gammastep's own
+# sunrise/sunset for the lat/lon in config.ini.
+#
+# A manual switch ($mod+Shift+T, the Control Centre) holds until the next
+# dawn or dusk. To turn the automatic switch off:
+#   touch ~/.local/state/theme-auto-off
+[ "$1" = period-changed ] || exit 0
+[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/theme-auto-off" ] && exit 0
+
+case "$3" in
+    daytime) want=light ;;
+    night)   want=dark ;;
+    *)       exit 0 ;;      # transition / none: leave it
+esac
+
+# gammastep.service has the user manager's bare PATH; theme-render calls the
+# dotfiles' helpers by name.
+PATH="$HOME/.local/bin:$PATH"
+export PATH
+[ "$(theme-switch current)" = "$want" ] && exit 0
+exec theme-switch "$want"

@@ -13,7 +13,7 @@ import Quickshell.Widgets
 // card, laid out like GNOME's quick settings. Opened from the bar's tune icon
 // or `qs ipc call menu toggle controlcenter`.
 //
-//   top row  battery %     app launcher · keep awake · meeting recorder · power menu
+//   top row  battery %     app launcher · dark mode · keep awake · meeting recorder · power menu
 //   sliders  Display brightness · Sound (icon = mute)
 //   tiles    Wi-Fi · Bluetooth · VPN · Do Not Disturb · Night light · Power
 //            chip = toggle, tile = its detail menu / picker
@@ -43,6 +43,17 @@ Popup {
 
     ScriptState { id: meet; exec: "$HOME/.local/bin/waybar-meeting"; signalNo: 13 }
     onShown: { meet.run(); brightTimer.restart(); }
+
+    // Active theme name (light / dark), as theme-switch records it; it renames
+    // a new file over it, which the watch sees as a change.
+    FileView {
+        id: themeFile
+        path: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/theme/current"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    readonly property bool darkTheme: (themeFile.text() || "dark").trim() !== "light"
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
@@ -114,6 +125,13 @@ Popup {
         CCButton {
             icon: "apps"
             onClicked: { root.open = false; root.sh("qs ipc call launcher toggle"); }
+        }
+        // Light / dark theme. Also switches by itself at dawn and dusk
+        // (gammastep's theme-auto hook); a click here holds until the next one.
+        CCButton {
+            icon: root.darkTheme ? "dark_mode" : "light_mode"
+            on: root.darkTheme
+            onClicked: root.sh("$HOME/.local/bin/theme-switch toggle")
         }
         // Keep the screen awake.
         CCButton {

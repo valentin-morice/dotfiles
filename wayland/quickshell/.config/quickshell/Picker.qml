@@ -16,6 +16,8 @@ import Quickshell.Wayland
 //       cards: 0,                      // >0: card grid with that many columns,
 //                                      //     no search (power / confirm menus)
 //       message: "",                   // a line above the list / cards
+//       extra: query => [items],       // rows computed from the query, shown
+//                                      //     above the matches (the calculator)
 //       onAccept: (item, query) => {}, // item is null for a custom/password answer
 //       onCancel: () => {},
 //   })
@@ -37,8 +39,9 @@ PanelWindow {
 
     // Filtered + ranked view of allItems.
     readonly property var shown: {
+        const extra = opts.extra?.(query) ?? [];
         const terms = query.toLowerCase().split(/\s+/).filter(t => t !== "");
-        if (terms.length === 0) return allItems;
+        if (terms.length === 0) return extra.concat(allItems);
         const scored = [];
         for (const it of allItems) {
             const title = (it.text ?? "").toLowerCase();
@@ -54,7 +57,7 @@ PanelWindow {
             if (ok) scored.push({ it, score });
         }
         // Stable: equal scores keep the caller's order (e.g. most-used first).
-        return scored.sort((a, b) => b.score - a.score).map(s => s.it);
+        return extra.concat(scored.sort((a, b) => b.score - a.score).map(s => s.it));
     }
 
     function show(o) {

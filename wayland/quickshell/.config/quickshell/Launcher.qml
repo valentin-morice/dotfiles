@@ -6,6 +6,8 @@ import Quickshell.Io
 // in the Picker; matches name, generic name and keywords (rofi's
 // drun-match-fields). Most-launched apps come first, like rofi's drun history,
 // counted in ~/.local/state/quickshell/by-shell/…/launcher-usage.json.
+// A calculation ("2*19", "=sqrt(2)"; Calc.qml) shows its result as the top
+// row; Enter copies it.
 Scope {
     id: root
 
@@ -41,7 +43,12 @@ Scope {
                 keywords: `${e.genericName ?? ""} ${(e.keywords ?? []).join(" ")}`,
                 data: e,
             })),
+            extra: q => {
+                const r = Calc.result(q);
+                return r === "" ? [] : [{ text: r, sub: "Copy result", icon: "calculate", calc: true }];
+            },
             onAccept: item => {
+                if (item.calc) { Quickshell.execDetached(["wl-copy", "--", item.text]); return; }
                 const e = item.data;
                 const u = Object.assign({}, root.usage);
                 u[e.id] = (u[e.id] ?? 0) + 1;

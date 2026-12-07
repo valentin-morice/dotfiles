@@ -51,6 +51,8 @@ REPO_PKGS=(
     # clips). wtype: lets the emoji picker type its pick (optional). imagemagick:
     # thumbnails image clips in the rofi-clip menu.
     cliphist wtype imagemagick
+    # unicode-emoji: emoji-test.txt, the emoji picker's full emoji list.
+    unicode-emoji
     xorg-xwayland xdg-desktop-portal-wlr
     # NetworkManager (nmtui ships in it: the wifi menu's "Launch Connection
     # Manager"). Wi-Fi and Bluetooth themselves are rofi menus on $mod+n /

@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly low-disk check
+
+[Timer]
+OnCalendar=hourly
+OnStartupSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

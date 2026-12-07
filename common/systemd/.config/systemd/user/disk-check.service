@@ -1,0 +1,6 @@
+[Unit]
+Description=Warn when a filesystem is under 10% free (disk-check)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/disk-check

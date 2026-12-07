@@ -1,0 +1,27 @@
+#!/bin/bash
+# Low-disk warning, run hourly by disk-check.timer. Toasts when a filesystem
+# that matters (/, and /home when it's separate) drops under 10% free, at most
+# once a day per filesystem so it doesn't nag; critical under 5%.
+# Memory pressure has its own warning: earlyoom notifies when it kills.
+set -u
+
+warn_pct=10 crit_pct=5
+state="${XDG_STATE_HOME:-$HOME/.local/state}/disk-check"
+mkdir -p "$state"
+today=$(date +%F)
+
+# One line per distinct filesystem: "<source> <mount> <avail-bytes> <size-bytes>".
+df -B1 --output=source,target,avail,size / /home 2>/dev/null | tail -n +2 | sort -u -k1,1 |
+while read -r src mnt avail size; do
+    [ "$size" -gt 0 ] || continue
+    free=$(( avail * 100 / size ))
+    [ "$free" -lt "$warn_pct" ] || continue
+    stamp="$state/$(printf '%s' "$src" | tr '/' '_')"
+    [ "$(cat "$stamp" 2>/dev/null)" = "$today" ] && continue
+    printf '%s\n' "$today" > "$stamp"
+    urgency=normal; [ "$free" -lt "$crit_pct" ] && urgency=critical
+    # Capped like the other scripts' toasts: a hung notification daemon must
+    # not keep this unit running.
+    timeout 3 notify-send -u "$urgency" -i drive-harddisk \
+        "Low disk space on $mnt" "$(numfmt --to=iec "$avail") free (${free}%)" || true
+done

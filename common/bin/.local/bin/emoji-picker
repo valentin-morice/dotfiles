@@ -1,10 +1,28 @@
 #!/bin/bash
-# Emoji picker: rofi over a curated list. Copies the pick to the clipboard and
-# also types it if wtype is installed (else copy-only — paste with your usual
-# bind). Bound to $mod+period. Extend the list below to taste.
+# Emoji picker: the Quickshell picker (qs-dmenu) over every emoji. Copies the
+# pick to the clipboard and also types it if wtype is installed (else
+# copy-only — paste with your usual bind). Bound to $mod+period.
+#
+# The curated favourites below come first; then the full Unicode set from
+# emoji-test.txt (package unicode-emoji): fully-qualified emoji only, skin-tone
+# variants left out to keep the list scannable. Without that package the
+# favourites are the whole list.
 set -eu
 
-sel=$(qs-dmenu -dmenu -p 'emoji ❯' <<'EOF'
+EMOJI_TEST=/usr/share/unicode/emoji/emoji-test.txt
+
+# "1F600 ; fully-qualified # 😀 E1.0 grinning face" -> "😀 grinning face"
+full_set() {
+    [ -r "$EMOJI_TEST" ] || return 0
+    awk -F'# ' '/; fully-qualified/ && !/skin tone/ {
+        split($2, f, " "); name = $2
+        sub(/^[^ ]+ E[0-9.]+ /, "", name)
+        print f[1] " " name
+    }' "$EMOJI_TEST"
+}
+
+curated() {
+    cat <<'EOF'
 😀 grinning face
 😁 beaming smile
 😂 tears of joy
@@ -90,7 +108,9 @@ sel=$(qs-dmenu -dmenu -p 'emoji ❯' <<'EOF'
 🍕 pizza
 👋 wave
 EOF
-) || exit 0
+}
+
+sel=$( { curated; full_set; } | awk '!seen[$1]++' | qs-dmenu -dmenu -i -p 'emoji ❯') || exit 0
 [ -n "$sel" ] || exit 0
 
 emoji=${sel%% *}
