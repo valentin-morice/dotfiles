@@ -18,9 +18,9 @@ import Quickshell.Wayland
 // Bluetooth and Wi-Fi with their menus, battery, the Control Centre (⚙: keep
 // awake, the meeting recorder, the power menu, VPN, night light, power
 // profile, volume, brightness and media live there), and
-// the date/time (click: the notification centre). Native modules read
-// Quickshell services directly; the custom ones run the old waybar scripts
-// unchanged (ScriptButton).
+// the date/time (click: the notification centre). Items read Quickshell
+// services or the shell's singletons (Mail, Vpn); screen and meeting
+// recording still run their waybar scripts on signal (ScriptButton).
 PanelWindow {
     id: bar
 
@@ -213,11 +213,13 @@ PanelWindow {
                 onClicked: Notifs.setDnd(false)
             }
 
-            // Mail: icon + stale state from waybar-mail; click for the unread
-            // list (MailMenu.qml).
-            ScriptButton {
-                exec: "$HOME/.local/bin/waybar-mail"
-                interval: 5000
+            // Mail (Mail.qml): shown while there's unread mail, dimmed while
+            // the daemon is failing or stuck; click for the unread list
+            // (MailMenu.qml). No status file at all = never set up: hidden.
+            BarButton {
+                visible: Mail.count > 0 || Mail.failed || Mail.stale
+                icon: "mail"
+                dim: !Mail.healthy
                 active: bar.openMenu === "mail"
                 onClicked: bar.menuRequested("mail")
             }
@@ -234,20 +236,19 @@ PanelWindow {
                 }
             }
 
-            // Proton VPN, only while it's up to something: connected,
-            // connecting (pulsing), or the kill
-            // switch blocking traffic with no tunnel (red). Off = hidden;
-            // connecting from scratch is the Control Centre tile. Left: the
-            // country picker; right: disconnect. The interval catches
-            // connects typed in a terminal (vpn-toggle signals 12 itself).
-            // Tailscale isn't counted: waybar-vpn ignores tun links.
-            ScriptButton {
-                exec: "$HOME/.local/bin/waybar-vpn"
-                signalNo: 12
-                interval: 5000
-                visible: icon !== "" && cls !== "disconnected"
-                onClick: "$HOME/.local/bin/rofi-vpn"
-                onRightClick: "$HOME/.local/bin/vpn-toggle"
+            // Proton VPN (Vpn.qml), only while it's up to something:
+            // connected, connecting (pulsing), or the kill switch blocking
+            // traffic with no tunnel (red). Off = hidden; connecting from
+            // scratch is the Control Centre tile. Left: the country picker;
+            // right: disconnect. Tailscale isn't counted: waybar-vpn ignores
+            // tun links.
+            BarButton {
+                visible: Vpn.available && Vpn.cls !== "disconnected"
+                icon: Vpn.icon
+                color: Vpn.blocked ? Theme.urgent : Theme.fg
+                pulse: Vpn.busy
+                onClicked: Quickshell.execDetached([Vpn.bin + "rofi-vpn"])
+                onRightClicked: Vpn.toggle()
             }
 
             // Bluetooth: its menu (BluetoothMenu.qml).

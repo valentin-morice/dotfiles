@@ -37,15 +37,17 @@ on=$(printf '\356\203\232')      # U+E0DA vpn_key
 off=$(printf '\356\255\272')     # U+EB7A vpn_key_off
 alert=$(printf '\357\233\214')   # U+F6CC vpn_key_alert
 
-# Pango markup in the tooltip: escape the server name (it carries a '#', and
-# a future one could carry '&').
-esc() {
-    printf '%s' "$1" \
-        | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/\\/\\\\/g; s/"/\\"/g'
-}
+# JSON string escaping, and pango markup on top for the tooltip (the server
+# name carries a '#', and a future one could carry '&').
+jesc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+esc() { jesc "$(printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"; }
 
-emit() {  # $1 glyph, $2 tooltip body, $3 class
-    printf '{"text":"%s","tooltip":"VPN: %s","class":"%s"}\n' "$1" "$2" "$3"
+# $1 glyph, $2 status (plain text), $3 class, $4 server, $5 forwarded port.
+# waybar reads text/tooltip/class and ignores the rest; status/server/port are
+# for the Quickshell side (Vpn.qml), which shouldn't have to parse a tooltip.
+emit() {
+    printf '{"text":"%s","tooltip":"VPN: %s","class":"%s","status":"%s","server":"%s","port":"%s"}\n' \
+        "$1" "$(esc "$2")" "$3" "$(jesc "$2")" "$(jesc "${4:-}")" "$(jesc "${5:-}")"
 }
 
 server="" state="" killswitch=0
@@ -84,9 +86,9 @@ case "$state" in
     activated)
         # Forwarded port, written by vpn-portforward while its lease is live.
         port=$(cat "${XDG_RUNTIME_DIR:-/tmp}/vpn-port" 2>/dev/null)
-        emit "$on" "$(esc "$server")${port:+ · port $port}" "connected"
+        emit "$on" "$server${port:+ · port $port}" "connected" "$server" "$port"
         ;;
-    activating)   emit "$on" "Connecting to $(esc "$server")…" "busy" ;;
+    activating)   emit "$on" "Connecting to $server…" "busy" "$server" ;;
     deactivating) emit "$off" "Disconnecting…" "busy" ;;
     *)
         if [ "$killswitch" = 1 ]; then

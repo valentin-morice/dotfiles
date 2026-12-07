@@ -13,9 +13,8 @@ import Quickshell.Wayland
 //   ─────────────────────────────────────────
 //   Open Thunderbird…
 //
-// imap-daemon writes $XDG_RUNTIME_DIR/imap.json (newest unread first, at most
-// six; the count in the title is the full unread count). The file is watched,
-// so the list follows the mailbox while the menu is open. A row opens that
+// State is Mail.qml (imap-daemon's watched imap.json; the count in the title
+// is the full unread count), so the list follows the mailbox while open. A row opens that
 // message in Thunderbird (a mid: URL, found by Message-ID); the footer brings
 // Thunderbird forward, or starts it.
 Popup {
@@ -24,24 +23,15 @@ Popup {
     footerText: "Open Thunderbird…"
     onFooterClicked: openThunderbird()
 
-    property var mail: null                 // parsed imap.json, null = none yet
-    property real now: Date.now()
-    onShown: now = Date.now()
+    property real now: Date.now()           // for the row times
+    onShown: { now = Date.now(); Mail.now = now; }
 
-    // Same threshold as waybar-mail: over twice the daemon's 25-min IDLE ceiling.
-    readonly property bool stale: mail !== null && now / 1000 - (mail.updated ?? 0) > 5400
-    readonly property bool healthy: mail !== null && !mail.error && !stale
-    readonly property int count: healthy ? (mail.count ?? 0) : 0
-    readonly property var messages: healthy ? (mail.messages ?? []) : []
+    readonly property int count: Mail.count
+    readonly property var messages: Mail.messages
 
     header: Label {
         text: root.count > 0 ? root.count : ""
         color: Theme.mutedDim
-    }
-
-    function parse(text) {
-        try { mail = JSON.parse(text); }
-        catch (e) { console.warn("mail: imap.json: not JSON"); mail = null; }
     }
 
     function openMessage(m) {
@@ -69,22 +59,13 @@ Popup {
         return Qt.formatDate(d, "d MMM");
     }
 
-    FileView {
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/imap.json"
-        watchChanges: true
-        // The daemon renames a new file over it; that shows up as a change.
-        onFileChanged: reload()
-        onLoaded: root.parse(text())
-        onLoadFailed: root.mail = null
-    }
-
     EmptyState {
-        visible: !root.healthy || root.count === 0
-        icon: root.mail === null ? "mail"
-            : root.mail.error || root.stale ? "sync_problem" : "mark_email_read"
-        text: root.mail === null ? "No mail status yet"
-            : root.mail.error ? "Couldn't check mail"
-            : root.stale ? "Mail isn't updating"
+        visible: !Mail.healthy || root.count === 0
+        icon: Mail.mail === null ? "mail"
+            : Mail.failed || Mail.stale ? "sync_problem" : "mark_email_read"
+        text: Mail.mail === null ? "No mail status yet"
+            : Mail.failed ? "Couldn't check mail"
+            : Mail.stale ? "Mail isn't updating"
             : "No unread mail"
     }
 

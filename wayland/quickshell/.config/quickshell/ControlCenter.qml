@@ -23,8 +23,8 @@ import Quickshell.Widgets
 // them while they're on (keeping awake, recording).
 //
 // State comes from the same sources as the bar (Networking, BlueZ, PipeWire,
-// Notifs, Battery, power-profiles-daemon via PowerProfiles, and the waybar-*
-// scripts for VPN / night light / the meeting recorder).
+// Notifs, Battery, power-profiles-daemon via PowerProfiles, the Vpn and
+// NightLight singletons, and waybar-meeting for the meeting recorder).
 Popup {
     id: root
     title: ""
@@ -41,10 +41,8 @@ Popup {
     readonly property BluetoothAdapter bt: Bluetooth.defaultAdapter
     readonly property var btDev: (bt?.devices.values ?? []).find(d => d.connected) ?? null
 
-    ScriptState { id: vpn; exec: "$HOME/.local/bin/waybar-vpn"; signalNo: 12 }
-    ScriptState { id: night; exec: "$HOME/.local/bin/waybar-nightlight"; signalNo: 10 }
     ScriptState { id: meet; exec: "$HOME/.local/bin/waybar-meeting"; signalNo: 13 }
-    onShown: { vpn.run(); night.run(); meet.run(); brightTimer.restart(); }
+    onShown: { meet.run(); brightTimer.restart(); }
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
@@ -199,10 +197,10 @@ Popup {
         CCTile {
             icon: "vpn_key"
             title: "VPN"
-            on: vpn.cls === "connected"
-            busy: vpn.cls === "busy"
-            status: vpn.tooltip.replace(/^VPN:\s*/, "") || "Off"
-            onToggled: { root.sh("$HOME/.local/bin/vpn-toggle"); vpn.run(); }
+            on: Vpn.connected
+            busy: Vpn.busy
+            status: Vpn.status || "Off"
+            onToggled: Vpn.toggle()
             onOpened: { root.open = false; root.sh("$HOME/.local/bin/rofi-vpn"); }
         }
         CCTile {
@@ -216,10 +214,10 @@ Popup {
         CCTile {
             icon: "bedtime"
             title: "Night light"
-            on: night.text !== ""
-            status: night.text !== "" ? "On" : "Off"
-            onToggled: { root.sh("$HOME/.local/bin/nightlight-toggle"); night.run(); }
-            onOpened: { root.sh("$HOME/.local/bin/nightlight-toggle"); night.run(); }
+            on: NightLight.on
+            status: NightLight.on ? "On" : "Off"
+            onToggled: NightLight.toggle()
+            onOpened: NightLight.toggle()
         }
         // Power profile, straight from power-profiles-daemon (as BatteryMenu
         // does). Chip: Power Saver on/off (back to Balanced); tile: the
