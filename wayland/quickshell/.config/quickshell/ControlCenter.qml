@@ -201,7 +201,7 @@ Popup {
             busy: Vpn.busy
             status: Vpn.status || "Off"
             onToggled: Vpn.toggle()
-            onOpened: { root.open = false; root.sh("$HOME/.local/bin/rofi-vpn"); }
+            onOpened: root.openMenu("vpn")
         }
         CCTile {
             icon: Notifs.dnd ? "do_not_disturb_on" : "do_not_disturb_off"

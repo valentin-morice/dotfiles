@@ -239,15 +239,16 @@ PanelWindow {
             // Proton VPN (Vpn.qml), only while it's up to something:
             // connected, connecting (pulsing), or the kill switch blocking
             // traffic with no tunnel (red). Off = hidden; connecting from
-            // scratch is the Control Centre tile. Left: the country picker;
-            // right: disconnect. Tailscale isn't counted: waybar-vpn ignores
+            // scratch is the Control Centre tile. Left: the VPN menu
+            // (VpnMenu.qml); right: disconnect. Tailscale isn't counted: waybar-vpn ignores
             // tun links.
             BarButton {
                 visible: Vpn.available && Vpn.cls !== "disconnected"
                 icon: Vpn.icon
                 color: Vpn.blocked ? Theme.urgent : Theme.fg
                 pulse: Vpn.busy
-                onClicked: Quickshell.execDetached([Vpn.bin + "rofi-vpn"])
+                active: bar.openMenu === "vpn"
+                onClicked: bar.menuRequested("vpn")
                 onRightClicked: Vpn.toggle()
             }
 

@@ -20,6 +20,10 @@ Countries come from proton-vpn-cli's own cached server list rather than
 list whenever it's stale. That cache is 24MB, so the per-country summary is
 cached next to it, keyed on its mtime and size, and rebuilt (~0.4s) only after
 the CLI has refreshed it.
+
+`rofi-vpn --json` prints that country list ({"countries": [{"code", "name"}]},
+A-Z) and exits, for the Quickshell VPN menu (VpnMenu.qml), which draws the
+same picker natively and reads the connection state itself.
 """
 import html
 import importlib.util
@@ -198,6 +202,12 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--json"]:
+        cs = countries() if shutil.which("protonvpn") else {}
+        print(json.dumps({"countries": [
+            {"code": c, "name": n}
+            for c, n in sorted(cs.items(), key=lambda kv: kv[1].lower())]}))
+        sys.exit(0)
     # Detach from waybar first, like vpn-toggle: waybar 0.15 waitpid()s on a
     # custom module's click children before each refresh, so with the menu open
     # the bar's VPN glyph would freeze until it closed.
