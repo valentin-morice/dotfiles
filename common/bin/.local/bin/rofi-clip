@@ -30,11 +30,11 @@ list=$(cliphist list 2>/dev/null) || list=""
 
 # Prune thumbnails whose clipboard entry has aged out of history (cliphist caps
 # at max-items 750, after which the id — and thus the cache key — is gone).
-ids=$(printf '%s\n' "$list" | cut -f1)
-for f in "$CACHE"/*.png; do
-    [ -e "$f" ] || continue
-    printf '%s\n' "$ids" | grep -qxF "$(basename "$f" .png)" || rm -f "$f"
-done
+# One awk pass (a grep per cached file took ~0.6s with a full history).
+{ printf '%s\n' "$list" | cut -f1; echo --; ls "$CACHE"; } | awk -v dir="$CACHE" '
+    $0 == "--" { files = 1; next }
+    !files { keep[$0 ".png"] = 1; next }
+    /\.png$/ && !($0 in keep) { print dir "/" $0 }' | xargs -r -d '\n' rm -f
 
 # Stream one rofi row per clip: "<id>\t<preview>\0icon\x1f<icon>". A NUL byte
 # can't live in a shell variable, so rows go straight into rofi's stdin pipe.

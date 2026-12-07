@@ -12,7 +12,10 @@ import Quickshell.Io
 //
 // Rows may carry rofi's icon extension, "text\0icon\x1f<path or icon name>"
 // (rofi-clip's thumbnails). A leading numeric id + tab ("123\tpreview",
-// cliphist) is hidden from display but still returned.
+// cliphist) is hidden from display but still returned, and such clipboard
+// rows are tidied (clipRow): images read "Image" with their size and format
+// on the right instead of cliphist's "[[ binary data … ]]", text clips get a
+// text icon so every row lines up.
 Scope {
     id: root
 
@@ -39,6 +42,17 @@ Scope {
         return { text, sub: sub.trim(), icon };
     }
 
+    // cliphist preview -> Picker row. Thumbnails stay; the generic icon names
+    // rofi-clip sends for the rest become Material glyphs.
+    function clipRow(preview, raw, image) {
+        const bin = preview.match(/^\[\[ binary data ([\d.]+ \w+) (\w+) (\d+)x(\d+) \]\]$/);
+        if (bin) return { text: "Image", sub: `${bin[3]} × ${bin[4]} ${bin[2].toUpperCase()}, ${bin[1]}`,
+                          raw, image: image.startsWith("file://") ? image : "", icon: "image" };
+        const other = preview.match(/^\[\[ binary data (.*) \]\]$/);
+        if (other) return { text: "Data", sub: other[1], raw, image: "", icon: "draft" };
+        return { text: preview.replace(/\s+/g, " ").trim(), raw, image: "", icon: "notes" };
+    }
+
     function parseRows(text, markup) {
         const lines = text.split("\n");
         if (lines.length && lines[lines.length - 1] === "") lines.pop();
@@ -52,8 +66,8 @@ Scope {
             }
             if (markup) return Object.assign(fromMarkup(raw), { raw: raw, image: image });
             const tab = raw.indexOf("\t");
-            const display = tab > 0 && /^\d+$/.test(raw.slice(0, tab)) ? raw.slice(tab + 1) : raw;
-            return { text: display, raw: raw, image: image };
+            if (tab > 0 && /^\d+$/.test(raw.slice(0, tab))) return root.clipRow(raw.slice(tab + 1), raw, image);
+            return { text: raw, raw: raw, image: image };
         });
     }
 
