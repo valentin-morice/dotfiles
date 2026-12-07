@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 
 // One menubar item: a Material icon and/or text, with the macOS rounded hover
-// highlight and a delayed tooltip card under it. Clicks, right-clicks and the
-// scroll wheel are signals; the bar wires them.
+// highlight. Clicks, right-clicks and the scroll wheel are signals; the bar
+// wires them.
 Item {
     id: root
 
@@ -15,7 +15,6 @@ Item {
     property bool dim: false            // "stale": information, not alarm
     property bool pulse: false          // something in flight (VPN connecting…)
     property bool active: false         // its menu is open: keep highlighted
-    property string tooltip: ""
     property int iconSize: 18
     property real textSize: Theme.textBody   // px; fractional allowed
 
@@ -86,51 +85,10 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: m => {
-            tipDelay.stop();
-            tip.active = false;
             if (m.button === Qt.RightButton) root.rightClicked();
             else if (m.button === Qt.MiddleButton) root.middleClicked();
             else root.clicked();
         }
         onWheel: w => root.scrolled(w.angleDelta.y > 0)
-        onContainsMouseChanged: {
-            if (containsMouse && root.tooltip !== "") tipDelay.restart();
-            else { tipDelay.stop(); tip.active = false; }
-        }
-    }
-
-    Timer { id: tipDelay; interval: 600; onTriggered: tip.active = true }
-
-    // Tooltip: the menus' card style, centred under the item.
-    LazyLoader {
-        id: tip
-        active: false
-        PopupWindow {
-            visible: true
-            anchor.item: root
-            anchor.edges: Edges.Bottom
-            anchor.gravity: Edges.Bottom
-            anchor.margins.top: 6
-            implicitWidth: tipCard.width
-            implicitHeight: tipCard.height
-            color: "transparent"
-
-            Rectangle {
-                id: tipCard
-                width: tipLabel.implicitWidth + 20
-                height: tipLabel.implicitHeight + 12
-                radius: Theme.radiusRow
-                color: Theme.bg
-                border.width: 1
-                border.color: Theme.borderSoft
-                Label {
-                    id: tipLabel
-                    anchors.centerIn: parent
-                    text: root.tooltip
-                    color: Theme.fgSoft
-                    px: Theme.textSmall
-                }
-            }
-        }
     }
 }

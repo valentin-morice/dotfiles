@@ -210,16 +210,14 @@ PanelWindow {
             BarButton {
                 visible: Notifs.dnd
                 icon: "notifications_off"
-                tooltip: "Do Not Disturb — click to turn off"
                 onClicked: Notifs.setDnd(false)
             }
 
             // Mail: icon + stale state from waybar-mail; click for the unread
-            // list (MailMenu.qml), which replaces the script's tooltip.
+            // list (MailMenu.qml).
             ScriptButton {
                 exec: "$HOME/.local/bin/waybar-mail"
                 interval: 5000
-                scriptTooltip: false
                 active: bar.openMenu === "mail"
                 onClicked: bar.menuRequested("mail")
             }
@@ -229,7 +227,6 @@ PanelWindow {
             BarButton {
                 visible: BarState.inhibitIdle
                 icon: "coffee"
-                tooltip: "Keeping awake — click to allow sleep"
                 onClicked: BarState.inhibitIdle = false
                 IdleInhibitor {
                     window: bar
@@ -237,8 +234,8 @@ PanelWindow {
                 }
             }
 
-            // Proton VPN, only while it's up to something: connected (tooltip:
-            // server + forwarded port), connecting (pulsing), or the kill
+            // Proton VPN, only while it's up to something: connected,
+            // connecting (pulsing), or the kill
             // switch blocking traffic with no tunnel (red). Off = hidden;
             // connecting from scratch is the Control Centre tile. Left: the
             // country picker; right: disconnect. The interval catches
@@ -260,7 +257,6 @@ PanelWindow {
                     (adapter?.devices.values ?? []).find(d => d.connected) ?? null
                 visible: adapter !== null
                 icon: !adapter?.enabled ? "bluetooth_disabled" : connected ? "bluetooth_connected" : "bluetooth"
-                tooltip: !adapter?.enabled ? "Bluetooth: Off" : connected ? `Bluetooth: ${connected.name}` : "Bluetooth: On"
                 active: bar.openMenu === "bluetooth"
                 onClicked: bar.menuRequested("bluetooth")
             }
@@ -273,9 +269,6 @@ PanelWindow {
                 icon: wired ? "lan"
                     : net ? Devices.wifiIcon(net)
                     : Networking.wifiEnabled ? "signal_wifi_bad" : "signal_wifi_off"
-                tooltip: wired ? `Network: ${wired.name}`
-                       : net ? `Network: ${net.name} (${Devices.signalPercent(net)}%)`
-                       : Networking.wifiEnabled ? "Network: Disconnected" : "Wi-Fi: Off"
                 active: bar.openMenu === "wifi"
                 onClicked: bar.menuRequested("wifi")
             }
@@ -286,7 +279,6 @@ PanelWindow {
                 visible: Battery.present
                 icon: Battery.icon
                 color: Battery.critical ? Theme.urgent : Theme.fg
-                tooltip: `Battery: ${Battery.shown}%${Battery.charging ? " (charging)" : ""}`
                 active: bar.openMenu === "battery"
                 onClicked: bar.menuRequested("battery")
             }
@@ -294,7 +286,6 @@ PanelWindow {
             // Control Centre (toggles, sliders, media), just before the clock.
             BarButton {
                 icon: "tune"
-                tooltip: "Control Centre"
                 active: bar.openMenu === "controlcenter"
                 onClicked: bar.menuRequested("controlcenter")
             }

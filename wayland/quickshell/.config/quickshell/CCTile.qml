@@ -19,9 +19,13 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: 56
     radius: Theme.radius
-    color: body.containsMouse ? Theme.bgSel : Theme.bgAlt
+    color: hover.hovered ? Theme.bgSel : Theme.bgAlt
     border.width: 1
     border.color: Theme.borderSoft
+
+    // HoverHandler, not the MouseArea's containsMouse: the chip's own MouseArea
+    // would steal hover and un-highlight the tile while over the icon.
+    HoverHandler { id: hover }
 
     MouseArea {
         id: body
