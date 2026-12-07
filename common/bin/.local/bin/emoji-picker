@@ -7,9 +7,6 @@
 # emoji-test.txt (package unicode-emoji): fully-qualified emoji only, skin-tone
 # variants left out to keep the list scannable. Without that package the
 # favourites are the whole list.
-#
-# `emoji-picker --list` prints the rows ("😀 grinning face") and exits: the
-# launcher's ":" emoji search (Launcher.qml) reads the same list.
 set -eu
 
 EMOJI_TEST=/usr/share/unicode/emoji/emoji-test.txt
@@ -113,10 +110,7 @@ curated() {
 EOF
 }
 
-rows() { { curated; full_set; } | awk '!seen[$1]++'; }
-[ "${1:-}" = --list ] && { rows; exit 0; }
-
-sel=$(rows | qs-dmenu -dmenu -i -p 'emoji ❯') || exit 0
+sel=$( { curated; full_set; } | awk '!seen[$1]++' | qs-dmenu -dmenu -i -p 'emoji ❯') || exit 0
 [ -n "$sel" ] || exit 0
 
 emoji=${sel%% *}
