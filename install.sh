@@ -251,7 +251,11 @@ if command -v systemctl >/dev/null; then
     # Enable the session units that are WantedBy=sway-session.target (no sudo).
     # imap.service is deliberately NOT enabled here — it would restart-loop on the
     # placeholder credentials (enable it after filling in imap.env; see below).
-    for unit in batsignal.service thunar.service quickshell.service; do
+    # The session daemons (kanshi, awww, idle, …) are units too, so they come
+    # back if they die; gammastep's is the packaged one (graphical-session).
+    for unit in batsignal.service thunar.service quickshell.service \
+                kanshi.service awww.service idle.service clip-notify.service \
+                polkit-agent.service audio-idle-inhibit.service gammastep.service; do
         systemctl --user enable "$unit" >/dev/null 2>&1 \
             && ok "enabled $unit" \
             || warn "could not enable $unit yet (its package may not be installed — re-run install.sh)"

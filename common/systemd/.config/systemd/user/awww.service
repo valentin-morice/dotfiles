@@ -1,0 +1,19 @@
+[Unit]
+Description=awww wallpaper daemon
+# Session daemon: up with the compositor session, down with it, restarted if
+# it dies (they used to be bare compositor execs nothing watched).
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+# The user manager's PATH lacks ~/.local/bin, where the dotfiles' helpers live.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=/usr/bin/awww-daemon
+Restart=on-failure
+RestartSec=2s
+# A restarted daemon comes up black: repaint (wallpaper-apply waits for it).
+ExecStartPost=-%h/.local/bin/wallpaper-apply
+
+[Install]
+WantedBy=sway-session.target

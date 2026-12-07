@@ -65,10 +65,10 @@ seat * xcursor_theme Adwaita 24
 # XDG autostart .desktop files (1Password, Ferdium, etc.).
 exec dex --autostart --environment sway
 
-# Wallpaper daemon — owns the background and cross-fades between images. Started
-# once (exec, not exec_always, so it survives reloads); theme-render sets the
-# actual image once the daemon is up.
-exec awww-daemon
+# Session daemons are systemd user units pulled in by sway-session.target
+# (started above), restarted if they die: awww (wallpaper), clip-notify,
+# gammastep, the polkit agent, swayidle (idle.sh), sway-audio-idle-inhibit and
+# kanshi. See common/systemd. playerctld is D-Bus-activated on first use.
 
 # Wallpaper image + per-tool colors for the active theme (renders configs and
 # fades to the wallpaper via awww without reloading sway, so it's safe inside
@@ -86,21 +86,8 @@ exec_always ~/.config/waybar/launch.sh
 # (waybar's reserved space would otherwise push them ~56px down).
 exec ~/.local/bin/dunst-fullscreen-offset
 
-# Clipboard-copy notifications + history capture (wl-clipboard).
-exec ~/.local/bin/clip-notify
-
-# Night-time colour temperature (Wayland; replaces redshift).
-exec gammastep
-
-# MPRIS proxy: routes media keys / playerctl to the most-recently-active player
-# (see the XF86Audio binds). Started once; harmless if already running.
-exec playerctld daemon
-
 # Mic-mute LED is owned by userspace (udev detaches the kernel trigger); resync at start
 exec_always ~/.local/bin/toggle-mic-mute --sync
-
-# Polkit authentication agent (GUI auth prompts for gparted, etc.).
-exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 
 # No network/bluetooth tray agent is started here — nm-applet and blueman are
 # uninstalled, and the two rofi menus on $mod+n / $mod+b handle their own
@@ -120,17 +107,6 @@ exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 # Like the polkit agent above, the daemon goes deaf to light/dark switches for the
 # life of the process; theme-render restarts both rather than ordering their
 # startup, which was tried and did not hold.
-
-# Lock + idle: swayidle owns idle-dim/lock, before-sleep lock, and the logind
-# lock signal (so loginctl lock-session / $mod+Shift+x route through it too).
-exec_always ~/.config/sway/idle.sh
-
-# Inhibit idle while any audio stream plays (restores xidlehook's
-# --not-when-audio; covers podcasts/music without a fullscreen window).
-exec sway-audio-idle-inhibit
-
-# Output profile switcher (per-profile layouts; see ~/.config/kanshi/config).
-exec kanshi
 
 # Re-apply the kanshi profile on every sway reload. A `swaymsg reload` re-reads
 # this file and re-runs its output configuration — and since no `output` block

@@ -1,0 +1,19 @@
+[Unit]
+Description=Inhibit idle while audio plays (sway-audio-idle-inhibit)
+# Session daemon: up with the compositor session, down with it, restarted if
+# it dies (they used to be bare compositor execs nothing watched).
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+# The user manager's PATH lacks ~/.local/bin, where the dotfiles' helpers live.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=/usr/bin/sway-audio-idle-inhibit
+Restart=on-failure
+RestartSec=2s
+# It has crashed with a core dump mid-session (2026-12-07); before this unit
+# nothing restarted it, so idle quietly stopped respecting playing audio.
+
+[Install]
+WantedBy=sway-session.target

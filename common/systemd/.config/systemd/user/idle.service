@@ -1,0 +1,22 @@
+[Unit]
+Description=Idle, lock and suspend timeline (swayidle via ~/.config/sway/idle.sh)
+# Session daemon: up with the compositor session, down with it, restarted if
+# it dies (they used to be bare compositor execs nothing watched).
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+# The user manager's PATH lacks ~/.local/bin, where the dotfiles' helpers live.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=%h/.config/sway/idle.sh
+Restart=on-failure
+RestartSec=2s
+# KillMode=process: the locker (hyprlock/swaylock) is spawned from here and
+# lives in this unit's cgroup. A restart of swayidle must NOT take the lock
+# screen down with it, so only the main process is stopped; anything it
+# launched (the locker above all) is left running.
+KillMode=process
+
+[Install]
+WantedBy=sway-session.target

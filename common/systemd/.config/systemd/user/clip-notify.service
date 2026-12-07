@@ -1,0 +1,17 @@
+[Unit]
+Description=Clipboard history (cliphist) + copy toasts
+# Session daemon: up with the compositor session, down with it, restarted if
+# it dies (they used to be bare compositor execs nothing watched).
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+# The user manager's PATH lacks ~/.local/bin, where the dotfiles' helpers live.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=%h/.local/bin/clip-notify
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=sway-session.target

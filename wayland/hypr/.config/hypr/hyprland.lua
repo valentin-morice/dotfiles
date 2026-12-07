@@ -131,7 +131,11 @@ hl.config({
 -- Session start (sway: the exec / exec_always lines)
 ---------------------------------------------------------------------------
 hl.on("hyprland.start", function()
-    -- Same systemd target as sway, so Quickshell, batsignal, thunar… start.
+    -- Same systemd target as sway, so Quickshell, batsignal, thunar… start,
+    -- and the session daemons: kanshi, awww, gammastep, swayidle (idle.sh),
+    -- clip-notify, the polkit agent and sway-audio-idle-inhibit are systemd
+    -- units now (restarted if they die), not execs here. playerctld is
+    -- D-Bus-activated on first use.
     -- SWAYSOCK may linger in the user manager from a sway session: drop it, or
     -- Quickshell would think it's on sway.
     hl.exec_cmd("systemctl --user unset-environment SWAYSOCK; "
@@ -139,16 +143,8 @@ hl.on("hyprland.start", function()
         .. "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && "
         .. "systemctl --user start sway-session.target")
     hl.exec_cmd("dex --autostart --environment Hyprland")
-    hl.exec_cmd("awww-daemon")
     hl.exec_cmd(bin .. "theme-render --no-reload")
-    hl.exec_cmd(bin .. "clip-notify")
-    hl.exec_cmd("gammastep")
-    hl.exec_cmd("playerctld daemon")
     hl.exec_cmd(bin .. "toggle-mic-mute --sync")
-    hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
-    hl.exec_cmd(home .. "/.config/sway/idle.sh")   -- swayidle works on Hyprland too
-    hl.exec_cmd("sway-audio-idle-inhibit")
-    hl.exec_cmd("kanshi")
     hl.exec_cmd("ghostty --class=ghostty.dropdown")
 end)
 

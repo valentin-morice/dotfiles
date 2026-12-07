@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Idle + lock daemon (swayidle). Consolidates what was three X tools on i3:
 # xidlehook (idle warn/lock), xss-lock (lock before suspend), and
-# loginctl lock-session routing. Started from the sway config via exec_always;
+# loginctl lock-session routing. Runs as idle.service (common/systemd), which
+# restarts it if it dies;
 # self-guards against duplicate instances so a config reload refreshes it.
 #
 # Timeline (mirrors the old idle-lock.sh):

@@ -121,8 +121,10 @@ render bluetuith.conf.tmpl            "$HOME/.config/bluetuith/bluetuith.conf"
 # image swaps with no black frame even with an instant transition — swaybg can't
 # (it draws once and exits, so sway drops the old surface before the new paints,
 # flashing black). We use `--transition-type none` for a clean instant switch
-# (the cross-fade lives in waybar's CSS instead). awww-daemon is started from the
-# sway config; we also ensure it here (first install / not yet ready). awww has
+# (the cross-fade lives in waybar's CSS instead). awww-daemon is a systemd user
+# unit (awww.service); we also ensure it here (first install / not yet ready),
+# through the unit when there is one so a second, unsupervised daemon never
+# races it at login, else directly (no user manager, e.g. the CI container). awww has
 # no `query` subcommand, so we detect readiness by retrying `awww img` until the
 # daemon's socket answers (~2s cap). If awww isn't installed, fall back to
 # swaybg via swaymsg. awww is compositor-agnostic, so it runs in any Wayland
@@ -131,7 +133,8 @@ render bluetuith.conf.tmpl            "$HOME/.config/bluetuith/bluetuith.conf"
 if [ -n "${THEME_wallpaper:-}" ]; then
     if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v awww >/dev/null 2>&1; then
         if ! pgrep -x awww-daemon >/dev/null 2>&1; then
-            awww-daemon >/dev/null 2>&1 &
+            timeout 5 systemctl --user start awww.service >/dev/null 2>&1 \
+                || { awww-daemon >/dev/null 2>&1 & }
         fi
         i=0
         until awww img "$THEME_wallpaper" --transition-type none >/dev/null 2>&1; do
@@ -223,8 +226,12 @@ if [ "$reload" -eq 1 ]; then
         systemctl --user restart thunar.service >/dev/null 2>&1 || true
     fi
 
+    # The agent is a systemd unit now (polkit-agent.service): restart it there,
+    # so it stays supervised. The pkill/setsid path is for a session without it.
     __polkit_agent=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
-    if [ -x "$__polkit_agent" ] && pgrep -f "$__polkit_agent" >/dev/null 2>&1; then
+    if systemctl --user is-active --quiet polkit-agent.service 2>/dev/null; then
+        systemctl --user restart polkit-agent.service >/dev/null 2>&1 || true
+    elif [ -x "$__polkit_agent" ] && pgrep -f "$__polkit_agent" >/dev/null 2>&1; then
         pkill -f "$__polkit_agent" 2>/dev/null || true
         # Same reason as dunst above: let the old process drop its registration
         # with polkitd before the new one tries to take it, or the session is left
