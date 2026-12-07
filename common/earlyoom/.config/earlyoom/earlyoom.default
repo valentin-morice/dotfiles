@@ -1,0 +1,13 @@
+# /etc/default/earlyoom -- installed by ~/.config/earlyoom/install.sh (sudo).
+# Source: dotfiles common/earlyoom. Edit here, re-run the installer.
+#
+# -m 10,5  SIGTERM at <10% available RAM, SIGKILL at <5%
+# -s 10,5  same thresholds for free swap (both must be low before acting)
+# -r 3600  memory report hourly, to keep the journal quiet
+# -n       desktop notification on kill, so nothing dies silently
+# --avoid  never target the compositor, the shell or the audio stack. Process
+#          names (comm): Hyprland, qs (Quickshell), plus the sway/waybar
+#          fallbacks. Was sway/waybar only until 2026-12-07, after the move
+#          to Hyprland + Quickshell.
+# --prefer target the JS toolchain first -- that is what actually runs away
+EARLYOOM_ARGS="-m 10,5 -s 10,5 -r 3600 -n --avoid ^(Hyprland|qs|sway|Xwayland|waybar|pipewire|wireplumber|dbus-daemon|systemd|sshd)$ --prefer ^(node|esbuild|vite|bun|nuxt)$"
