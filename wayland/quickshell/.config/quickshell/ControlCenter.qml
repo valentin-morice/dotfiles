@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import Quickshell.Widgets
 
 // Control Centre: the everyday toggles, sliders and the media player in one
@@ -22,8 +23,8 @@ import Quickshell.Widgets
 // them while they're on (keeping awake, recording).
 //
 // State comes from the same sources as the bar (Networking, BlueZ, PipeWire,
-// Notifs, Battery, and the waybar-* scripts for VPN / night light / power
-// profile / the meeting recorder).
+// Notifs, Battery, power-profiles-daemon via PowerProfiles, and the waybar-*
+// scripts for VPN / night light / the meeting recorder).
 Popup {
     id: root
     title: ""
@@ -42,9 +43,8 @@ Popup {
 
     ScriptState { id: vpn; exec: "$HOME/.local/bin/waybar-vpn"; signalNo: 12 }
     ScriptState { id: night; exec: "$HOME/.local/bin/waybar-nightlight"; signalNo: 10 }
-    ScriptState { id: power; exec: "$HOME/.local/bin/waybar-powerprofile"; signalNo: 11 }
     ScriptState { id: meet; exec: "$HOME/.local/bin/waybar-meeting"; signalNo: 13 }
-    onShown: { vpn.run(); night.run(); power.run(); meet.run(); brightTimer.restart(); }
+    onShown: { vpn.run(); night.run(); meet.run(); brightTimer.restart(); }
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
@@ -221,13 +221,19 @@ Popup {
             onToggled: { root.sh("$HOME/.local/bin/nightlight-toggle"); night.run(); }
             onOpened: { root.sh("$HOME/.local/bin/nightlight-toggle"); night.run(); }
         }
+        // Power profile, straight from power-profiles-daemon (as BatteryMenu
+        // does). Chip: Power Saver on/off (back to Balanced); tile: the
+        // battery menu, which has all the profiles.
         CCTile {
-            icon: power.cls === "performance" ? "bolt" : power.cls === "power-saver" ? "eco" : "contrast"
+            icon: PowerProfiles.profile === PowerProfile.Performance ? "bolt"
+                : PowerProfiles.profile === PowerProfile.PowerSaver ? "eco" : "contrast"
             title: "Power"
-            on: power.cls !== "balanced" && power.cls !== ""
-            status: power.tooltip.replace(/^Power profile:\s*/, "") || "Balanced"
-            onToggled: { root.open = false; root.sh("$HOME/.local/bin/rofi-profile"); }
-            onOpened: { root.open = false; root.sh("$HOME/.local/bin/rofi-profile"); }
+            on: PowerProfiles.profile !== PowerProfile.Balanced
+            status: PowerProfiles.profile === PowerProfile.Performance ? "Performance"
+                  : PowerProfiles.profile === PowerProfile.PowerSaver ? "Power Saver" : "Balanced"
+            onToggled: PowerProfiles.profile = PowerProfiles.profile === PowerProfile.Balanced
+                ? PowerProfile.PowerSaver : PowerProfile.Balanced
+            onOpened: root.openMenu("battery")
         }
     }
 
