@@ -32,7 +32,7 @@ Rectangle {
         id: input
         anchors.fill: parent
         anchors.leftMargin: 12
-        anchors.rightMargin: root.password ? 36 : 12
+        anchors.rightMargin: root.password ? eye.width + 2 : 12
         verticalAlignment: TextInput.AlignVCenter
         echoMode: root.password && !eye.revealed ? TextInput.Password : TextInput.Normal
         readOnly: root.readOnly
@@ -60,7 +60,10 @@ Rectangle {
         visible: root.password
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: 34
+        // Square, as wide as the field is tall: the icon sits as far from the
+        // right edge as from the top and bottom, at any field height (34 in
+        // the dialogs, 48 on the lock screen).
+        width: parent.height
         height: parent.height
         Icon {
             anchors.centerIn: parent
