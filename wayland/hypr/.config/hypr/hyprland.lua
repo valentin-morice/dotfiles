@@ -197,7 +197,7 @@ hl.bind("Print",                 run(bin .. "screenshot ui"))     -- GNOME-style
 hl.bind("SHIFT + Print",         run(bin .. "screenshot full"))
 hl.bind("CTRL + Print",          run(bin .. "screenshot output"))
 hl.bind(mod .. " + SHIFT + Print", run(bin .. "screenshot window"))
-hl.bind(mod .. " + Print",       run(bin .. "screenrecord"))
+hl.bind(mod .. " + Print",       run(bin .. "screenrecord"))      -- the same UI on Video; stops a recording
 
 -- Windows: focus / move (hjkl and arrows), close, float, fullscreen
 local dirs = { h = "left", j = "down", k = "up", l = "right",

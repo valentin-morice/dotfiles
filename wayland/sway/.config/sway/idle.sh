@@ -39,7 +39,7 @@ set -euo pipefail
 idfile="${XDG_RUNTIME_DIR:-/tmp}/idle-lock.id"
 lock="$HOME/.local/bin/lock"
 
-# True while a screen recording is in progress. wf-recorder generates no input
+# True while a screen recording is in progress. The recorder generates no input
 # and doesn't grab the idle-inhibit protocol, so without this a hands-off
 # recording would dim/lock/DPMS-off mid-capture. Every idle *timeout* action
 # below checks this and no-ops while recording (the timers still run; they just
@@ -49,7 +49,7 @@ lock="$HOME/.local/bin/lock"
 # a listen-only stretch of a call is just as hands-off, and a suspend would cut
 # the recording.
 recording_active() {
-    pgrep -x wf-recorder >/dev/null 2>&1 && return 0
+    "$HOME/.local/bin/screenrecord" --is-recording 2>/dev/null && return 0
     local pid
     pid=$(cat "${XDG_RUNTIME_DIR:-/tmp}/meetnotes/pid" 2>/dev/null) || return 1
     [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = ffmpeg ]

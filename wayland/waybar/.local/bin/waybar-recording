@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # waybar custom/recording module — prints a record icon (frozen red) while
-# wf-recorder is running, and nothing otherwise (empty output → waybar hides the
+# a screen recording is running, and nothing otherwise (empty output → waybar hides the
 # module, so it adds no gap when idle). Refreshed on demand by screenrecord,
 # which sends `pkill -RTMIN+8 waybar` on start and stop.
 #
@@ -18,7 +18,7 @@
 # emitted bare: style.css gives this module its font and size.
 icon=$(printf '\356\240\267')  # U+E837 radio_button_checked
 
-if pgrep -x wf-recorder >/dev/null 2>&1; then
+if "$HOME/.local/bin/screenrecord" --is-recording 2>/dev/null; then
     printf '{"text":"%s","tooltip":"Screen recording in progress — click to stop","class":"recording"}\n' \
         "$icon"
 else

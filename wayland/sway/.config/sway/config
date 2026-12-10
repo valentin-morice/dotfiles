@@ -451,7 +451,7 @@ bindsym Shift+Print exec ~/.local/bin/screenshot full
 bindsym Ctrl+Print exec ~/.local/bin/screenshot output
 bindsym $mod+Shift+Print exec ~/.local/bin/screenshot window
 
-# Screen recording toggle (wf-recorder; region via slurp)
+# Screen recording toggle (gpu-screen-recorder; region via slurp)
 bindsym $mod+Print exec ~/.local/bin/screenrecord
 
 # Lock now (routes through logind -> swayidle's lock handler, themed)

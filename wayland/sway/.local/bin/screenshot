@@ -4,6 +4,7 @@
 #
 #   screenshot ui       GNOME-style UI: frozen screen, selection / screen /
 #                       window, Quickshell's Screenshot.qml          (Print)
+#   screenshot ui video the same UI, opened on Video (screenrecord, $mod+Print)
 #   screenshot region   region select straight to a file (slurp; ui's fallback)
 #   screenshot full      whole output(s) straight to a file            (Shift+Print)
 #   screenshot output    the focused output straight to a file         (Ctrl+Print)
@@ -50,7 +51,13 @@ Saved to Screenshots"
 case "${1:-region}" in
     ui)
         # Hyprland + Quickshell only; anything else gets the slurp region.
-        if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then exec "$0" region; fi
+        # (Opened for a video, screenrecord's own.)
+        if [ "${2:-}" = video ]; then
+            open=openVideo fallback=("$HOME/.local/bin/screenrecord" region)
+        else
+            open=open fallback=("$0" region)
+        fi
+        if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then exec "${fallback[@]}"; fi
         tmp=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/screenshot.XXXXXX")
         trap 'rm -rf "$tmp"' EXIT
         # Freeze first: one still per output, in parallel, before the overlay
@@ -60,15 +67,20 @@ case "${1:-region}" in
         for o in "${outputs[@]}"; do grim -t ppm -o "$o" "$tmp/$o.ppm" & done
         wait
         mkfifo "$tmp/answer"
-        if ! timeout 2 qs ipc call screenshot open "$tmp" >/dev/null 2>&1; then
+        if ! timeout 2 qs ipc call screenshot "$open" "$tmp" >/dev/null 2>&1; then
             rm -rf "$tmp"
-            exec "$0" region
+            exec "${fallback[@]}"
         fi
         # Blocks until the UI answers: status, then
-        # "<kind> <output> <x> <y> <w> <h> <logical output width>".
+        # "<photo|video> <kind> <output> <x> <y> <w> <h> <logical output width>",
+        # plus "<sound> <pointer>" for a video.
         { IFS= read -r status; IFS= read -r sel; } < "$tmp/answer"
         [ "$status" = 0 ] || exit 0
-        read -r kind o x y w h sw <<<"$sel"
+        read -r what kind o x y w h sw sound pointer <<<"$sel"
+        if [ "$what" = video ]; then
+            rm -rf "$tmp"               # exec skips the trap
+            exec "$HOME/.local/bin/screenrecord" start "$kind" "$o" "$x" "$y" "$w" "$h" "$sound" "$pointer"
+        fi
         # Logical px -> the still's pixels (scaled outputs).
         pw=$(magick identify -format '%w' "$tmp/$o.ppm")
         geom=$(awk -v k="$pw" -v sw="$sw" -v x="$x" -v y="$y" -v w="$w" -v h="$h" \

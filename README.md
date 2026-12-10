@@ -96,7 +96,7 @@ Stow one package with `stow -d <group> <name>`, remove one with `stow -d <group>
 ### Dependencies
 
 Wayland core: `sway swaybg swayidle swaylock-effects waybar gammastep grim slurp jq wl-clipboard cliphist wtype rofi xorg-xwayland xdg-desktop-portal-wlr` (`swaylock-effects` is AUR; `rofi` is the launcher/dmenu backend; `cliphist` is the clipboard history, `wtype` lets the emoji picker type its pick)
-Session plumbing the sway config execs: `awww` (wallpaper daemon, AUR) `wf-recorder` (screen recording) `kanshi` (output profiles) `dex` (XDG autostart) `polkit-gnome` (auth agent) `sway-audio-idle-inhibit-git` (AUR) `batsignal` (battery notifier, AUR) `xdg-user-dirs`
+Session plumbing the sway config execs: `awww` (wallpaper daemon, AUR) `gpu-screen-recorder` (screen recording) `kanshi` (output profiles) `dex` (XDG autostart) `polkit-gnome` (auth agent) `sway-audio-idle-inhibit-git` (AUR) `batsignal` (battery notifier, AUR) `xdg-user-dirs`
 Apps + font: `chromium thunar thunar-volman gvfs zathura zathura-pdf-mupdf nsxiv vscodium-bin` (`vscodium-bin` is AUR) · `ttf-jetbrains-mono-nerd` — the font every config names
 WM-neutral: `ghostty dunst fastfetch zsh tmux stow`
 Hardware keys: `playerctl` (media) · `brightnessctl` (brightness, also used by the idle-dim) · a PulseAudio-compatible server for `pactl` volume control (e.g. `pipewire-pulse`)

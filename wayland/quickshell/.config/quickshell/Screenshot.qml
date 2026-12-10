@@ -3,12 +3,15 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
-// GNOME-style screenshot UI (Print). ~/.local/bin/screenshot ui freezes every
+// GNOME-style screenshot UI (Print), and the screen recorder's ($mod+Print
+// opens it on Video; V or the panel's switch goes between the two). ~/.local/bin/screenshot ui freezes every
 // monitor first (one grim still per output, before anything is drawn), then
 // calls `qs ipc call screenshot open <dir>` and blocks on <dir>/answer (FIFO):
-// line 1 status (0 = capture), line 2 "<kind> <output> <x> <y> <w> <h> <sw>",
-// logical px relative to the output plus its logical width (the script scales
-// to the still's pixels and crops it with magick).
+// line 1 status (0 = capture), line 2 "photo <kind> <output> <x> <y> <w> <h>
+// <sw>", logical px relative to the output plus its logical width (the script
+// scales to the still's pixels and crops it with magick). A video answers the
+// same with "video" first and "<sound> <pointer>" last, once Recorder says go
+// (its countdown); the script then hands over to screenrecord.
 //
 // Each monitor gets a ScreenshotLayer: its still, dimmed except what will be
 // captured; the focused one also holds the panel and the keyboard.
@@ -20,13 +23,18 @@ import Quickshell.Io
 //              on (panel, desktop); starts on the focused window. Cropped
 //              from the still, so it's what you see.
 //
-//   S / C / W  mode     Return / Space / double-click  capture     Esc  cancel
+// In Video the stills hide, so it's the live screen behind the dim, and a
+// window is recorded as the area it covers now: it isn't followed.
+//
+//   S / C / W  mode     V  photo / video     Return / Space / double-click  capture     Esc  cancel
 Scope {
     id: root
 
     property bool open: false
     property string dir: ""
     property string pendingOut: ""
+    property bool video: false
+    property bool options: false            // the Options card is open
     property int mode: 0                    // 0 selection, 1 screen, 2 window
     property string panelOutput: ""         // focused output: panel + keyboard
 
@@ -58,8 +66,16 @@ Scope {
 
     function screenOf(name) { return Quickshell.screens.find(s => s.name === name) ?? null; }
 
-    function run(d) {
+    function run(d, v) {
+        // During the countdown either key just calls the recording off.
+        if (Recorder.pending) {
+            Recorder.stop();
+            Quickshell.execDetached(["sh", "-c", 'printf "1\n\n" > "$1"', "sh", d + "/answer"]);
+            return;
+        }
         reply(1, "");                       // a newer request cancels an older one
+        video = v && !Recorder.recording;
+        options = false;
         pendingOut = d + "/answer";
         dir = d;
         if (Compositor.isHyprland) {
@@ -95,9 +111,28 @@ Scope {
         if (!t) return;
         const sw = screenOf(t.out)?.width ?? t.w;
         if (mode === 0) lastRegion = region;
-        reply(0, [t.kind, t.out, Math.round(t.x), Math.round(t.y),
-                  Math.round(t.w), Math.round(t.h), sw].join(" "));
+        for (const k of ["x", "y", "w", "h"]) t[k] = Math.round(t[k]);
+        const answer = [t.kind, t.out, t.x, t.y, t.w, t.h, sw].join(" ");
         open = false;
+        if (video) {
+            videoAnswer = `video ${answer} ${Recorder.sound} ${Recorder.pointer}`;
+            Recorder.begin(t);
+        } else {
+            reply(0, `photo ${answer}`);
+        }
+    }
+
+    property string videoAnswer: ""
+    Connections {
+        target: Recorder
+        function onGo() { root.reply(0, root.videoAnswer); }
+        function onCancelled() { root.reply(1, ""); }
+    }
+
+    function toggleVideo() {
+        if (Recorder.recording) return;     // one at a time
+        video = !video;
+        options = false;
     }
 
     function cancel() {

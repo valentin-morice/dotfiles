@@ -1,41 +1,146 @@
 #!/usr/bin/env bash
-# Toggle a region screen recording (wf-recorder). First run: slurp a region and
-# record; run again ($mod+Print) to stop. Esc during slurp cancels.
+# Screen recorder (gpu-screen-recorder: GPU-encoded h264 + aac, 60 fps).
+#
+#   screenrecord              toggle: stop if recording, else open the
+#                             screenshot UI in Video mode         ($mod+Print)
+#   screenrecord stop
+#   screenrecord status       JSON: {} or { started (ms), kind, out, x, y, w, h }
+#   screenrecord --is-recording    exit 0 while recording (idle.sh, the bars)
+#   screenrecord region       pick with slurp (no Hyprland / no Quickshell)
+#   screenrecord start <kind> <output> <x> <y> <w> <h> <sound> <pointer>
+#       what the UI answers (screenshot ui): kind screen|region|window, logical
+#       px relative to the output ("-" = global); sound none|computer|mic|both;
+#       pointer true|false.
+#
+# `start` stays up for the whole recording, then shows the "saved" toast and
+# runs whichever of its buttons is clicked. State: $XDG_RUNTIME_DIR/screenrecord.
 set -euo pipefail
 
-pathfile="${XDG_RUNTIME_DIR:-/tmp}/screenrecord.path"
+bin="$HOME/.local/bin"
+state="${XDG_RUNTIME_DIR:-/tmp}/screenrecord"
+mkdir -p "$state"
 
-if pgrep -x wf-recorder >/dev/null; then
-    pkill -INT -x wf-recorder
-    # Wait for wf-recorder to finish flushing the file before refreshing the bar,
-    # so the REC label clears cleanly instead of lingering during shutdown.
-    for _ in $(seq 20); do pgrep -x wf-recorder >/dev/null || break; sleep 0.1; done
-    "$HOME/.local/bin/bar-refresh" 8   # set -e: waybar may not be up
-    dunstify -u low "Recording saved" "$(cat "$pathfile" 2>/dev/null || echo 'done')"
-    exit 0
-fi
+refresh() { "$bin/bar-refresh" 8; }
 
-vids=$(xdg-user-dir VIDEOS 2>/dev/null) || vids=""
-[ "$vids" = "$HOME" ] && vids=""   # unconfigured xdg-user-dirs prints $HOME
-vids="${vids:-$HOME/Videos}"
-mkdir -p "$vids"
-out="$vids/rec-$(date +%Y%m%d-%H%M%S).mp4"
+# The recorder's pid if it is running. Checks the name too, so a stale pidfile
+# whose pid got reused never gets signalled (comm is cut to 15 characters).
+recorder_pid() {
+    local pid
+    pid=$(cat "$state/pid" 2>/dev/null) || return 1
+    [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = gpu-screen-reco ] || return 1
+    printf '%s\n' "$pid"
+}
 
-geom="$(slurp)" || exit 0   # Esc / no selection -> cancel cleanly
+stop() {
+    local pid
+    pid=$(recorder_pid) || return 0
+    kill -INT "$pid"
+}
 
-# Start in the background and give it a beat to fail fast (bad geometry/codec)
-# before claiming success — otherwise the "started" toast lies and a stale
-# pathfile is left behind. Only record the pathfile + light the REC module once
-# we've confirmed it's actually running.
-wf-recorder -g "$geom" -f "$out" &
-rec=$!
-sleep 0.3
-if ! kill -0 "$rec" 2>/dev/null; then
-    dunstify -u critical "Recording failed" "wf-recorder exited immediately."
-    exit 1
-fi
-printf '%s\n' "$out" > "$pathfile"
-dunstify -u low "Recording started" "Press the bind again to stop."
-"$HOME/.local/bin/bar-refresh" 8   # set -e: waybar may not be up
-# Block until stopped (the next invocation SIGINTs it -> non-zero is expected).
-wait "$rec" || true
+start() {
+    local kind=$1 out=$2 x=$3 y=$4 w=$5 h=$6 sound=$7 pointer=$8
+    recorder_pid >/dev/null && return 0
+
+    local vids file
+    vids=$(xdg-user-dir VIDEOS 2>/dev/null) || vids=""
+    [ "$vids" = "$HOME" ] && vids=""   # unconfigured xdg-user-dirs prints $HOME
+    vids="${vids:-$HOME/Videos}"
+    mkdir -p "$vids"
+    file="$vids/rec-$(date +%Y%m%d-%H%M%S).mp4"
+
+    # aac, not the default opus: mp4s with opus don't play everywhere.
+    local args=(-f 60 -k h264 -ac aac -v no -o "$file")
+    if [ "$kind" = screen ]; then
+        args+=(-w "$out")
+    else
+        local ox=0 oy=0
+        if [ "$out" != - ]; then
+            read -r ox oy < <(hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.x) \(.y)"')
+        fi
+        w=$((w / 2 * 2)) h=$((h / 2 * 2))   # h264 wants even sizes
+        args+=(-w "${w}x${h}+$((x + ox))+$((y + oy))")
+    fi
+    case $sound in
+        computer) args+=(-a default_output) ;;
+        mic)      args+=(-a default_input) ;;
+        both)     args+=(-a "default_output|default_input") ;;   # mixed, one track
+    esac
+    if [ "$pointer" = false ]; then args+=(-cursor no); else args+=(-cursor yes); fi
+
+    gpu-screen-recorder "${args[@]}" >"$state/log" 2>&1 &
+    local rec=$! rc=0
+    # Logging out mid-recording: let it finalise the file.
+    trap 'kill -INT "$rec" 2>/dev/null || true' INT TERM HUP
+    jq -nc --argjson started "$(date +%s%3N)" --arg kind "$kind" --arg out "$out" \
+        --argjson x "$x" --argjson y "$y" --argjson w "$w" --argjson h "$h" \
+        '$ARGS.named' >"$state/state.json"
+    printf '%s\n' "$rec" >"$state/pid"
+    refresh
+
+    # Again after a trap cut it short: the file isn't done until it's gone.
+    while :; do
+        rc=0
+        wait "$rec" || rc=$?
+        kill -0 "$rec" 2>/dev/null || break
+    done
+    trap - INT TERM HUP
+    rm -f "$state/pid" "$state/state.json"
+    refresh
+
+    if ! [ -s "$file" ]; then
+        local why
+        why=$(grep -i error "$state/log" | tail -n1) || why="gpu-screen-recorder exited with status $rc."
+        notify-send -u critical -a "Screen recorder" "Recording failed" "$why"
+        return 1
+    fi
+    saved "$file"
+}
+
+# The "Recording saved" toast; a click opens the video. Waits for its buttons,
+# which keep working from the notification centre until it's dismissed there.
+saved() {
+    local file=$1 thumb secs size action
+    thumb="$state/$(basename "$file" .mp4).jpg"
+    ffmpeg -v error -y -i "$file" -frames:v 1 -vf scale=256:-2 "$thumb" </dev/null || thumb=video-x-generic
+    secs=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file" | cut -d. -f1) || secs=0
+    size=$(stat -c %s "$file" | numfmt --to=si --suffix=B --format='%.0f' | sed 's/[kMG]\?B$/ &/')
+    action=$(timeout 12h notify-send -a "Screen recorder" -i "$thumb" \
+        -A default=Open -A folder=Folder -A copy=Copy -A trash=Trash \
+        "Recording saved" "$(printf '%d:%02d, %s' $((secs / 60)) $((secs % 60)) "$size")") || action=""
+    if [ -f "$thumb" ]; then rm -f "$thumb"; fi
+    case $action in
+        default) exec xdg-open "$file" ;;
+        # The file manager with the file selected, else just its folder.
+        folder)  gdbus call --session --dest org.freedesktop.FileManager1 \
+                     --object-path /org/freedesktop/FileManager1 \
+                     --method org.freedesktop.FileManager1.ShowItems \
+                     "['file://$file']" "" >/dev/null 2>&1 || exec xdg-open "$(dirname "$file")" ;;
+        copy)    printf 'file://%s\r\n' "$file" | wl-copy --type text/uri-list ;;
+        trash)   gio trash "$file" ;;
+    esac
+}
+
+case "${1:-toggle}" in
+    toggle)
+        if recorder_pid >/dev/null; then stop; else exec "$bin/screenshot" ui video; fi
+        ;;
+    stop) stop ;;
+    status)
+        if recorder_pid >/dev/null; then cat "$state/state.json"; else echo '{}'; fi
+        ;;
+    --is-recording) recorder_pid >/dev/null ;;
+    region)
+        geom=$(slurp -f '%x %y %w %h') || exit 0   # Esc -> cancel cleanly
+        read -r x y w h <<<"$geom"
+        start region - "$x" "$y" "$w" "$h" computer true
+        ;;
+    start)
+        [ $# -eq 9 ] || { echo "usage: screenrecord start <kind> <output> <x> <y> <w> <h> <sound> <pointer>" >&2; exit 2; }
+        shift
+        start "$@"
+        ;;
+    *)
+        echo "usage: screenrecord [toggle|stop|status|region|start …|--is-recording]" >&2
+        exit 2
+        ;;
+esac

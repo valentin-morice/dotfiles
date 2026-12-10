@@ -13,6 +13,7 @@
 //   qs ipc call dmenu run …                    (~/.local/bin/qs-dmenu, the rofi -dmenu drop-in)
 //   qs ipc call sharepicker run <dir>          (~/.local/bin/qs-share-picker, xdph's screen-share picker)
 //   qs ipc call screenshot open <dir>          (~/.local/bin/screenshot ui, Print: GNOME-style capture)
+//   qs ipc call screenshot openVideo <dir>     (the same on Video: ~/.local/bin/screenrecord, $mod+Print)
 //   qs ipc call notifications toggleDnd|isDnd|hideToasts|clearAll
 //   qs ipc call osd volume <0-100> <muted>     (~/.local/bin/volume-notify)
 //   qs ipc call osd brightness <0-100>         (~/.local/bin/brightness-notify)
@@ -56,6 +57,10 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
         ShareIdentify { picker: sharePicker }
+    }
+    Variants {
+        model: Quickshell.screens
+        RecordFrame {}  // around the area being recorded + the countdown
     }
 
     readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center,
@@ -169,7 +174,8 @@ ShellRoot {
 
     IpcHandler {
         target: "screenshot"
-        function open(dir: string): void { screenshot.run(dir) }
+        function open(dir: string): void { screenshot.run(dir, false) }
+        function openVideo(dir: string): void { screenshot.run(dir, true) }
     }
 
     IpcHandler {

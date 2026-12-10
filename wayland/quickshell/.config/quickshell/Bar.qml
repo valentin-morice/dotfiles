@@ -19,8 +19,8 @@ import Quickshell.Wayland
 // awake, the meeting recorder, the power menu, VPN, night light, power
 // profile, volume, brightness and media live there), and
 // the date/time (click: the notification centre). Items read Quickshell
-// services or the shell's singletons (Mail, Vpn); screen and meeting
-// recording still run their waybar scripts on signal (ScriptButton).
+// services or the shell's singletons (Mail, Vpn, Recorder); meeting recording
+// still runs its waybar script on signal (ScriptButton).
 PanelWindow {
     id: bar
 
@@ -192,10 +192,14 @@ PanelWindow {
                 }
             }
 
-            ScriptButton {
-                exec: "$HOME/.local/bin/waybar-recording"
-                signalNo: 8
-                onClick: "$HOME/.local/bin/screenrecord"
+            // Screen recording (Recorder.qml), only while there is one: how
+            // long it's been going, or the countdown to it. Click: stop.
+            BarButton {
+                visible: Recorder.recording || Recorder.count > 0
+                icon: "stop_circle"
+                text: Recorder.recording ? Recorder.elapsed : Recorder.count
+                color: Theme.urgent
+                onClicked: Recorder.stop()
             }
             // Meeting recorder, only while it's recording (click stops) or
             // writing the notes. Starting one is in the Control Centre.

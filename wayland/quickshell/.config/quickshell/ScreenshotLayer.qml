@@ -6,7 +6,8 @@ import Quickshell.Wayland
 
 // One monitor of the screenshot UI (Screenshot.qml): the frozen still, a dim
 // with a hole for what will be captured, the selection frame + handles, and,
-// on the focused monitor, the panel and the keyboard. All coordinates are
+// on the focused monitor, the panel and the keyboard. For a video the still is
+// hidden: the live screen shows instead. All coordinates are
 // logical px relative to this output, like the controller's.
 PanelWindow {
     id: win
@@ -39,6 +40,7 @@ PanelWindow {
     Image {
         anchors.fill: parent
         source: win.ctl.open ? `file://${win.ctl.dir}/${win.out}.ppm` : ""
+        visible: !win.ctl.video
         cache: false
         smooth: true
     }
@@ -233,6 +235,7 @@ PanelWindow {
         }
 
         onPressed: m => {
+            win.ctl.options = false;
             if (win.ctl.mode !== 0) return;
             const r = win.ctl.region.out === win.out ? win.ctl.region : null;
             start = win.ctl.region;
@@ -302,7 +305,7 @@ PanelWindow {
         anchors.fill: parent
         focus: win.primary
         enabled: win.primary
-        Keys.onEscapePressed: win.ctl.cancel()
+        Keys.onEscapePressed: if (win.ctl.options) win.ctl.options = false; else win.ctl.cancel()
         Keys.onReturnPressed: win.ctl.capture()
         Keys.onEnterPressed: win.ctl.capture()
         Keys.onSpacePressed: win.ctl.capture()
@@ -310,6 +313,7 @@ PanelWindow {
             if (e.key === Qt.Key_S) win.ctl.mode = 0;
             else if (e.key === Qt.Key_C) win.ctl.mode = 1;
             else if (e.key === Qt.Key_W) win.ctl.mode = 2;
+            else if (e.key === Qt.Key_V) win.ctl.toggleVideo();
         }
 
         Item {
@@ -321,11 +325,21 @@ PanelWindow {
             implicitHeight: panel.implicitHeight
             opacity: win.shown
 
+            RecordOptions {
+                visible: win.ctl.video && win.ctl.options
+                anchors.right: parent.right
+                anchors.bottom: parent.top
+                anchors.bottomMargin: 10
+            }
+
+            // Three icons, the shutter, three icons: one highlight (what will
+            // be captured), one big button, and nothing moves between photo
+            // and video.
             Rectangle {
                 id: panel
-                implicitWidth: row.implicitWidth + 28
-                implicitHeight: 64
-                radius: Theme.radius + 4
+                implicitWidth: row.implicitWidth + 24
+                implicitHeight: 68
+                radius: Theme.radius + 6
                 color: Theme.bg
                 border.width: 1
                 border.color: Theme.borderSoft
@@ -335,32 +349,39 @@ PanelWindow {
                 RowLayout {
                     id: row
                     anchors.centerIn: parent
-                    spacing: 18
+                    spacing: 4
 
-                    Segmented {
-                        options: ["Selection", "Screen", "Window"]
-                        current: win.ctl.mode
-                        onSelected: i => win.ctl.mode = i
+                    Repeater {
+                        model: [{ icon: "select", tip: "Selection" },
+                                { icon: "monitor", tip: "Screen" },
+                                { icon: "web_asset", tip: "Window" }]
+                        delegate: CaptureButton {
+                            required property var modelData
+                            required property int index
+                            icon: modelData.icon
+                            tip: modelData.tip
+                            selected: win.ctl.mode === index
+                            onClicked: win.ctl.mode = index
+                        }
                     }
 
-                    // GNOME-style shutter: a ring with a filled centre.
+                    // The shutter: a ring with a filled centre, red for a video.
                     Rectangle {
-                        implicitWidth: 44
-                        implicitHeight: 44
-                        radius: 22
+                        Layout.leftMargin: 20
+                        Layout.rightMargin: 20
+                        implicitWidth: 48
+                        implicitHeight: 48
+                        radius: 24
                         color: "transparent"
                         border.width: 3
                         border.color: Theme.fg
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 32; height: 32; radius: 16
-                            color: shutter.containsMouse ? Theme.accent : Theme.fg
-                            Icon {
-                                anchors.centerIn: parent
-                                name: "photo_camera"
-                                size: 18
-                                color: shutter.containsMouse ? Theme.accentText : Theme.bg
-                            }
+                            width: 36; height: 36; radius: 18
+                            color: win.ctl.video ? Theme.urgent : Theme.fg
+                            opacity: shutter.containsMouse ? 0.8 : 1
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                            Behavior on opacity { NumberAnimation { duration: 90 } }
                         }
                         MouseArea {
                             id: shutter
@@ -371,24 +392,25 @@ PanelWindow {
                         }
                     }
 
-                    Rectangle {
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        radius: 16
-                        color: closeArea.containsMouse ? Theme.bgHover : Theme.bgSel
-                        Icon {
-                            anchors.centerIn: parent
-                            name: "close"
-                            size: 18
-                            color: Theme.fgSoft
-                        }
-                        MouseArea {
-                            id: closeArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: win.ctl.cancel()
-                        }
+                    // Shows the mode it switches to; the shutter's colour is
+                    // the one you're in.
+                    CaptureButton {
+                        enabled: !Recorder.recording
+                        icon: win.ctl.video ? "photo_camera" : "videocam"
+                        tip: win.ctl.video ? "Take a photo" : "Record a video"
+                        onClicked: win.ctl.toggleVideo()
+                    }
+                    CaptureButton {
+                        enabled: win.ctl.video
+                        icon: "tune"
+                        tip: win.ctl.options ? "" : "Options"
+                        selected: win.ctl.options
+                        onClicked: win.ctl.options = !win.ctl.options
+                    }
+                    CaptureButton {
+                        icon: "close"
+                        tip: "Close"
+                        onClicked: win.ctl.cancel()
                     }
                 }
             }

@@ -92,7 +92,7 @@ REPO_PKGS=(
     awww dex polkit-gnome kanshi
     # screen recording, battery notifier, XDG user dirs, and THE font every
     # config names (without it fontconfig substitutes garbage glyphs).
-    wf-recorder batsignal xdg-user-dirs ttf-jetbrains-mono-nerd
+    gpu-screen-recorder batsignal xdg-user-dirs ttf-jetbrains-mono-nerd
     # meetnotes (waybar meeting recorder): whisper.cpp + its Vulkan backend for
     # the 780M (ggml loads backends at runtime, so without ggml-vulkan it runs
     # silently on CPU). ffmpeg/jq/claude come from elsewhere; the whisper
