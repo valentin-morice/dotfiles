@@ -13,13 +13,13 @@ import Quickshell.Wayland
 //
 // Left: this output's workspaces (waybar-style blocks) and the focused app's
 // name. Right: the tray, then what signals something and only while it does
-// (screen recording, a meeting being recorded, DND, mail, keeping awake,
-// VPN),
+// (an app using the mic or sharing the screen, screen recording, a meeting
+// being recorded, DND, mail, keeping awake, VPN),
 // Bluetooth and Wi-Fi with their menus, battery, the Control Centre (⚙: keep
 // awake, the meeting recorder, the power menu, VPN, night light, power
 // profile, volume, brightness and media live there), and
 // the date/time (click: the notification centre). Items read Quickshell
-// services or the shell's singletons (Mail, Vpn, Recorder); meeting recording
+// services or the shell's singletons (Mail, Vpn, Recorder, Privacy); meeting recording
 // still runs its waybar script on signal (ScriptButton).
 PanelWindow {
     id: bar
@@ -190,6 +190,26 @@ PanelWindow {
                     font.weight: Font.DemiBold
                     px: 12
                 }
+            }
+
+            // Privacy (Privacy.qml): an app is sharing the screen, or listening
+            // to the mic. Gold = you can be seen or heard, so a muted mic goes
+            // back to the bar's own colour, struck through. Click: which app
+            // (PrivacyMenu.qml); right-click the mic: mute.
+            BarButton {
+                visible: Privacy.screen
+                icon: "screen_share"
+                color: Theme.secondary
+                active: bar.openMenu === "screen"
+                onClicked: bar.menuRequested("screen")
+            }
+            BarButton {
+                visible: Privacy.mic
+                icon: Privacy.muted ? "mic_off" : "mic"
+                color: Privacy.muted ? Theme.fg : Theme.secondary
+                active: bar.openMenu === "mic"
+                onClicked: bar.menuRequested("mic")
+                onRightClicked: Privacy.toggleMute()
             }
 
             // Screen recording (Recorder.qml), only while there is one: how

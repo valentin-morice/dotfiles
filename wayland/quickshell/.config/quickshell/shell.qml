@@ -6,7 +6,7 @@
 //
 //   qs ipc call bar enable|disable|toggle|isEnabled   (swap waybar <-> this bar)
 //   qs ipc call bar signal <n>                 (~/.local/bin/bar-refresh)
-//   qs ipc call menu toggle bluetooth|wifi|vpn|notifications|mail|battery
+//   qs ipc call menu toggle bluetooth|wifi|vpn|notifications|mail|battery|mic|screen
 //   qs ipc call meeting toggle                 ($mod+Shift+m: stop, or the picker)
 //   qs ipc call settings open|toggle wifi|bluetooth   (SettingsWindow.qml)
 //   qs ipc call launcher toggle                ($mod+d)
@@ -46,6 +46,8 @@ ShellRoot {
     MailMenu { id: mail }
     BatteryMenu { id: battery }
     VpnMenu { id: vpn }
+    PrivacyMenu { id: micMenu; kind: "mic" }
+    PrivacyMenu { id: screenMenu; kind: "screen" }
     TrayMenu { id: trayMenu }
     Switcher {}         // $mod+Tab app switcher (Hyprland binds → socket2 events)
     Picker { id: picker }
@@ -65,7 +67,8 @@ ShellRoot {
 
     readonly property var menus: ({ bluetooth: bluetooth, wifi: wifi, notifications: center,
                                     controlcenter: controlCenter, meeting: meeting,
-                                    mail: mail, battery: battery, vpn: vpn })
+                                    mail: mail, battery: battery, vpn: vpn,
+                                    mic: micMenu, screen: screenMenu })
 
     // Which menu is open ("" = none); the bar highlights its item.
     readonly property string openMenu: bluetooth.open ? "bluetooth"
@@ -75,7 +78,9 @@ ShellRoot {
                                      : meeting.open ? "meeting"
                                      : mail.open ? "mail"
                                      : battery.open ? "battery"
-                                     : vpn.open ? "vpn" : ""
+                                     : vpn.open ? "vpn"
+                                     : micMenu.open ? "mic"
+                                     : screenMenu.open ? "screen" : ""
 
     function closeMenus() {
         for (const k in menus) menus[k].open = false;
