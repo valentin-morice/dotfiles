@@ -50,6 +50,9 @@ for theme in dark light; do
         # Host-independent stand-in for the one template that embeds an absolute
         # home path (dunstrc); the real render substitutes the live $HOME.
         export THEME_home='$HOME'
+        # Same for the wallpaper (palette.json carries it for the lock screen):
+        # the palettes build it from the live $HOME, which differs per host.
+        export THEME_wallpaper="\$HOME${THEME_wallpaper#"$HOME"}"
         vars="$(compgen -A export | grep '^THEME_' | sed 's/^/$/' | paste -sd ' ')"
         for line in "${render_lines[@]}"; do
             read -r _ tmpl dest <<<"$line"
