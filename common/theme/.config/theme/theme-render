@@ -14,6 +14,14 @@ set -euo pipefail
 THEME_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
 TMPL="$THEME_DIR/templates"
 
+# gammastep runs its hooks (hooks/theme-auto, the dawn/dusk switch) with
+# stdout CLOSED. Tools that check their stdout on exit then fail: GNU `sed -i`
+# exits 4 ("couldn't close stdout"), and under set -e that aborted every
+# automatic switch midway — files rendered, but no gsettings, no ghostty
+# SIGUSR2, no Hyprland/nvim/tmux/zathura/daemon reloads. A closed fd 1 would
+# also be handed to the next file opened. Give it /dev/null before anything.
+{ true 3>&1; } 2>/dev/null || exec >/dev/null   # (`>&1` is a no-op in bash; dup it elsewhere)
+
 reload=1
 case "${1:-}" in
     --no-reload) reload=0 ;;
@@ -154,7 +162,9 @@ fi
 # preserves the rest of the file. VSCodium watches the file and recolors live.
 vscode_settings="$HOME/.config/VSCodium/User/settings.json"
 if [ -f "$vscode_settings" ]; then
-    sed -i -E "s/(\"workbench\.colorTheme\"[[:space:]]*:[[:space:]]*\")[^\"]*\"/\1${THEME_vscode}\"/" "$vscode_settings"
+    # Non-fatal: one app's config must not abort every reload below.
+    sed -i -E "s/(\"workbench\.colorTheme\"[[:space:]]*:[[:space:]]*\")[^\"]*\"/\1${THEME_vscode}\"/" "$vscode_settings" \
+        || echo "theme-render: couldn't update VSCodium's colorTheme" >&2
 fi
 
 # GTK theme via gsettings — libadwaita/GTK4 apps follow color-scheme live. This

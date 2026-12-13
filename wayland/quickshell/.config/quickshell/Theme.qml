@@ -32,6 +32,10 @@ Singleton {
     readonly property color border: p.border
     readonly property color borderSoft: p.borderSoft
     readonly property color borderMed: p.borderMed
+    // The active theme's wallpaper (absolute path, "" before the first render).
+    // The lock screen follows it, so a switch while locked (the dawn/dusk
+    // switch lands right at resume) doesn't leave the old theme's image up.
+    readonly property string wallpaper: p.wallpaper
 
     // Popups and bar use a proportional UI face; terminals stay mono.
     // Inter (v4): Adwaita Sans is a fork of an older Inter, so same feel,
@@ -86,6 +90,7 @@ Singleton {
             property string border: "#1f1f1f"
             property string borderSoft: "#333333"
             property string borderMed: "#444444"
+            property string wallpaper: ""
         }
     }
 }

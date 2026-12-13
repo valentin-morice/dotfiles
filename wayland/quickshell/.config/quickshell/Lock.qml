@@ -98,7 +98,10 @@ Scope {
                 id: wall
                 anchors.fill: parent
                 anchors.margins: -64
-                source: root.wallpaper ? "file://" + root.wallpaper : ""
+                // Live theme wallpaper first: the one passed at lock time goes
+                // stale when the theme flips under the lock (dawn/dusk on resume).
+                readonly property string path: Theme.wallpaper || root.wallpaper
+                source: path ? "file://" + path : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: false
                 visible: false

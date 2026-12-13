@@ -22,4 +22,6 @@ esac
 PATH="$HOME/.local/bin:$PATH"
 export PATH
 [ "$(theme-switch current)" = "$want" ] && exit 0
-exec theme-switch "$want"
+# gammastep closes the hook's stdout; theme-render guards against that too, but
+# hand it a real one (errors still reach the journal on stderr).
+exec theme-switch "$want" >/dev/null
