@@ -87,39 +87,13 @@ Popup {
     onHidden: callSection.expanded = false
 
     // --- live level of the selected mic --------------------------------------
-    // Only while the menu is open. For a Bluetooth headset this may be the
-    // thing that flips it to call mode (WirePlumber switches on any capture
-    // link), which is what recording from it does anyway.
+    // LevelMeter below, only while the menu is open. For a Bluetooth headset
+    // this may be the thing that flips it to call mode (WirePlumber switches on
+    // any capture link), which is what recording from it does anyway.
     readonly property PwNode micNode: Pipewire.nodes.values.find(n => n.name === root.mic) ?? null
-    PwObjectTracker { objects: root.micNode ? [root.micNode] : [] }
-    PwNodePeakMonitor {
-        id: meter
-        node: root.micNode
-        enabled: root.open && root.micNode !== null
-    }
-
-    // -60 dB .. 0 dB → 0 .. 1, so speech lands mid-bar instead of hugging zero.
-    readonly property real level: meter.peak > 0
-        ? Math.max(0, Math.min(1, (20 * Math.log10(meter.peak) + 60) / 60)) : 0
-
-    // "No signal": nothing above -80 dB for 2.5s. Catches a muted or absent
-    // mic before the meeting rather than after. Not for Bluetooth: its mic is
-    // silent until the headset has switched to call mode.
-    property bool silent: false
-    onMicChanged: { silent = false; if (open) silence.restart(); }
-    Connections {
-        target: meter
-        function onPeakChanged() { if (meter.peak > 1e-4) { root.silent = false; silence.restart(); } }
-    }
-    Timer {
-        id: silence
-        interval: 2500
-        onTriggered: if (root.open) root.silent = true
-    }
-    onOpenChanged: {
-        silent = false;
-        if (open) silence.restart(); else silence.stop();
-    }
+    // "No signal" doesn't apply to Bluetooth: its mic is silent until the
+    // headset has switched to call mode.
+    readonly property bool silent: meter.silent && !(micEntry?.bt ?? false)
 
     // --- body ------------------------------------------------------------------
     // Return starts from anywhere in the card; Esc (the Popup's) closes.
@@ -158,25 +132,18 @@ Popup {
         Layout.bottomMargin: 4
         spacing: 6
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 4
-            radius: 2
-            color: Theme.bgSel
-            Rectangle {
-                width: parent.width * root.level
-                height: parent.height
-                radius: 2
-                color: root.silent && !root.micEntry?.bt ? Theme.urgent : Theme.accent
-                Behavior on width { NumberAnimation { duration: 80 } }
-            }
+        LevelMeter {
+            id: meter
+            node: root.micNode
+            running: root.open
+            warn: root.silent
         }
 
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             px: Theme.textSmall
-            color: root.silent && !root.micEntry?.bt ? Theme.urgent : Theme.mutedDim
+            color: root.silent ? Theme.urgent : Theme.mutedDim
             text: root.micEntry?.bt
                 ? "Recording switches the headset to call mode (lower quality audio)."
                 : root.silent ? "No signal: check mute, or reboot if the mic died."
