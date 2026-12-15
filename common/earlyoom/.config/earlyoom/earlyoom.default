@@ -10,4 +10,6 @@
 #          fallbacks. Was sway/waybar only until 2026-12-07, after the move
 #          to Hyprland + Quickshell.
 # --prefer target the JS toolchain first -- that is what actually runs away
-EARLYOOM_ARGS="-m 10,5 -s 10,5 -r 3600 -n --avoid ^(Hyprland|qs|sway|Xwayland|waybar|pipewire|wireplumber|dbus-daemon|systemd|sshd)$ --prefer ^(node|esbuild|vite|bun|nuxt)$"
+#          MainThread is node: recent versions rename their main thread, so
+#          ^node$ alone missed them and Vesktop died instead (2026-12-15).
+EARLYOOM_ARGS="-m 10,5 -s 10,5 -r 3600 -n --avoid ^(Hyprland|qs|sway|Xwayland|waybar|pipewire|wireplumber|dbus-daemon|systemd|sshd)$ --prefer ^(node|MainThread|esbuild|vite|bun|nuxt)$"
