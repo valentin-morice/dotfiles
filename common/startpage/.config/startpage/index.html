@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>start</title>
+<style>
+  /* Colours mirror common/theme palettes; light/dark follows the system. */
+  :root {
+    --bg: #f4f6f8; --fg: #1d2329; --muted: #63707b; --line: #c2cad1;
+    --accent: #2f6fb3; --gold: #b5790a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414; --fg: #f0f0f0; --muted: #888888; --line: #333333;
+      --accent: #5294e2; --gold: #e0a552;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; padding: 24px; display: grid; place-content: center;
+    grid-template-columns: minmax(0, 860px);
+    background: var(--bg); color: var(--fg);
+    font: 400 16px/1.7 "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+    font-variant-ligatures: none;
+  }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 14px 16px; }
+  fieldset { border: 1px solid var(--line); padding: 10px 22px 20px; min-width: 0; }
+  legend { margin-left: -12px; padding: 0 8px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .wide { grid-column: 1 / -1; }
+  a { color: inherit; text-decoration: none; }
+  ul { list-style: none; }
+  button, input { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
+
+  #name { font-size: 34px; font-weight: 500; line-height: 1.4; }
+  #status { color: var(--muted); }
+  #status b { color: var(--accent); font-weight: 500; }
+
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); height: 100%; align-items: center; }
+  .days button { display: grid; justify-items: center; gap: 8px; padding: 4px 0; color: var(--muted); }
+  .days button::after { content: ""; width: 16px; height: 16px; border: 1px solid var(--muted); }
+  .days button:disabled { cursor: default; }
+  .days button:disabled::after { border-color: var(--line); }
+  .days .today { color: var(--fg); font-weight: 700; }
+  .days .today::after { border-color: var(--gold); }
+  .days [aria-pressed="true"]::after { background: var(--gold); border-color: var(--gold); }
+
+  .task { display: flex; gap: 14px; }
+  .task input { appearance: none; flex: none; height: 1.7em; color: var(--muted); white-space: pre; }
+  .task input::before { content: "[ ]"; }
+  .task input:checked::before { content: "[x]"; color: var(--accent); }
+  #task { flex: 1; min-width: 0; outline: none; overflow-wrap: anywhere; cursor: text; caret-color: var(--accent); }
+  #task:empty::before { content: "one thing to finish this week"; color: var(--muted); }
+  .task:has(input:checked) #task { color: var(--muted); text-decoration: line-through; }
+
+  .plan li { display: flex; justify-content: space-between; gap: 16px; color: var(--muted); text-transform: lowercase; }
+  .plan li span:first-child::before { content: "  "; white-space: pre; }
+  .plan .current { color: var(--fg); }
+  .plan .current span:first-child::before { content: "> "; color: var(--accent); }
+  .plan .done span:first-child { text-decoration: line-through; }
+  .links a::before { content: "> "; color: var(--muted); }
+  .links a:hover, .links a:hover::before { color: var(--accent); }
+
+  @media (max-width: 720px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <fieldset>
+    <legend>now</legend>
+    <h1 id="name"></h1>
+    <p id="status"></p>
+  </fieldset>
+  <fieldset>
+    <legend id="dailyName"></legend>
+    <div class="days" id="days"></div>
+  </fieldset>
+  <fieldset class="wide">
+    <legend>this week</legend>
+    <div class="task">
+      <input type="checkbox" id="taskDone" aria-label="Task done">
+      <div id="task" role="textbox" aria-label="This week's task" contenteditable="plaintext-only" spellcheck="false"></div>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>plan</legend>
+    <ul class="plan" id="plan"></ul>
+  </fieldset>
+  <fieldset>
+    <legend>links</legend>
+    <ul class="links" id="links"></ul>
+  </fieldset>
+</main>
+
+<script src="plan.local.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+};
+// All dates are local calendar days; comparisons go through UTC to dodge DST.
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const key = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+const dayNo = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const monday = d => addDays(d, -((d.getDay() + 6) % 7));
+
+const plan = window.PLAN;
+let shownDay;
+
+function renderWeek(today) {
+  const week = key(monday(today)), task = $("task");
+  const textKey = "task:" + week, doneKey = "taskDone:" + week;
+  task.textContent = localStorage.getItem(textKey)
+    ?? (plan.firstTask?.week === week ? plan.firstTask.text : "");
+  $("taskDone").checked = localStorage.getItem(doneKey) === "1";
+  task.oninput = () => localStorage.setItem(textKey, task.textContent.trim());
+  task.onblur = () => { if (!task.textContent.trim()) task.textContent = ""; };
+  task.onkeydown = e => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); task.blur(); } };
+  $("taskDone").onchange = e => localStorage.setItem(doneKey, e.target.checked ? "1" : "0");
+}
+
+function renderDays(today) {
+  $("dailyName").textContent = plan.daily.name;
+  $("days").replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(monday(today), i), k = "daily:" + key(d);
+    const b = el("button", {
+      type: "button",
+      textContent: "mtwtfss"[i],
+      disabled: dayNo(d) > dayNo(today),
+      className: dayNo(d) === dayNo(today) ? "today" : "",
+    });
+    b.setAttribute("aria-label", d.toLocaleDateString("en-GB", { weekday: "long" }));
+    b.setAttribute("aria-pressed", localStorage.getItem(k) === "1");
+    b.onclick = () => {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      on ? localStorage.setItem(k, "1") : localStorage.removeItem(k);
+      b.setAttribute("aria-pressed", on);
+    };
+    return b;
+  }));
+}
+
+function render() {
+  const today = new Date();
+  shownDay = key(today);
+  const current = plan.phases.find(p => !p.done);
+  document.title = $("name").textContent = current?.name ?? "Done";
+  $("status").replaceChildren();
+  if (current && !current.due) {
+    $("status").textContent = current.goal;
+  } else if (current) {
+    const due = parse(current.due), left = dayNo(due) - dayNo(today), n = Math.abs(left);
+    const count = left === 0 ? "today" : `${n} day${n === 1 ? "" : "s"}${left < 0 ? " over" : ""}`;
+    const date = due.toLocaleDateString("en-GB", { day: "numeric", month: "long" }).toLowerCase();
+    $("status").append(el("b", { textContent: count }), `, ${current.goal} ${date}`);
+  }
+  $("plan").replaceChildren(...plan.phases.map(p =>
+    el("li", { className: p.done ? "done" : p === current ? "current" : "" },
+      el("span", { textContent: p.name }), el("span", { textContent: p.when }))));
+  $("links").replaceChildren(...[...(current?.links ?? []), ...(plan.daily.links ?? [])]
+    .map(([textContent, href]) => el("li", {}, el("a", { textContent, href }))));
+  renderWeek(today);
+  renderDays(today);
+}
+
+if (plan) {
+  render();
+  // A tab left open overnight picks up the new day when you return to it.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && key(new Date()) !== shownDay) render();
+  });
+} else {
+  document.querySelector("main").textContent = "plan.local.js is missing next to this page";
+}
+</script>
+</body>
+</html>

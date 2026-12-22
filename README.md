@@ -41,7 +41,7 @@ For example `wayland/sway/.config/sway/config` → `~/.config/sway/config`
 
 ```
 common/   applications  bash  bin  claude  fontconfig  ghostty  git  imap
-          lazydocker  lazygit  nvim  systemd  theme  tmux  xdg  zsh
+          lazydocker  lazygit  nvim  startpage  systemd  theme  tmux  xdg  zsh
 wayland/  gammastep  kanshi  portal  sway  waybar
 ```
 
@@ -87,7 +87,7 @@ Without the script, stow each group (the `-d` flag is the Stow directory; the
 target is `$HOME`):
 
 ```sh
-stow -d common  -t ~ applications bash bin claude fontconfig ghostty git imap lazydocker lazygit nvim systemd theme tmux xdg zsh
+stow -d common  -t ~ applications bash bin claude fontconfig ghostty git imap lazydocker lazygit nvim startpage systemd theme tmux xdg zsh
 stow -d wayland -t ~ gammastep kanshi portal sway waybar
 ```
 
